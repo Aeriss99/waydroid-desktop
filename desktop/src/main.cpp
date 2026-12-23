@@ -6,7 +6,21 @@
 #include <QtWaylandCompositor/QWaylandCompositor>
 #include <QtWaylandCompositor/QWaylandViewporter>
 
+#include <QSocketNotifier>
+#include <csignal>
+#include <sys/socket.h>
+#include <unistd.h>
+
 #include "waydroidcontrol.h"
+
+// SIGTERM/SIGINT (logout, Ctrl+C) dialihkan ke jalur tutup yang sama dengan
+// tombol X, supaya sesi Waydroid dimatikan dengan rapi.
+static int s_signalFd[2] = {-1, -1};
+static void onSignal(int)
+{
+    char c = 1;
+    (void)!::write(s_signalFd[0], &c, 1);
+}
 
 int main(int argc, char *argv[])
 {
@@ -64,6 +78,17 @@ int main(int argc, char *argv[])
     if (auto *compositor = qobject_cast<QWaylandCompositor *>(engine.rootObjects().first())) {
         auto *viewporter = new QWaylandViewporter(compositor);
         viewporter->initialize();
+    }
+
+    if (::socketpair(AF_UNIX, SOCK_STREAM, 0, s_signalFd) == 0) {
+        auto *notifier = new QSocketNotifier(s_signalFd[1], QSocketNotifier::Read, &app);
+        QObject::connect(notifier, &QSocketNotifier::activated, &app, [&control] {
+            char c;
+            (void)!::read(s_signalFd[1], &c, 1);
+            control.shutdown();
+        });
+        std::signal(SIGTERM, onSignal);
+        std::signal(SIGINT, onSignal);
     }
 
     return app.exec();

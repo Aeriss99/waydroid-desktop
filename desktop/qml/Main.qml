@@ -13,6 +13,12 @@ WaylandCompositor {
     property bool closeConfirmed: false
 
     function startClient() { control.start() }
+    // Sembunyikan jendela dulu supaya terasa langsung tertutup, lalu matikan
+    // Android di belakang dan keluar.
+    function closeNow() {
+        win.visible = false
+        control.shutdown()
+    }
     onCreatedChanged: if (created) Qt.callLater(startClient)
     Component.onCompleted: if (created) Qt.callLater(startClient)
 
@@ -40,7 +46,7 @@ WaylandCompositor {
                     confirm.visible = true
                     return
                 }
-                control.shutdown()
+                comp.closeNow()
             }
 
             // Layar Android. Kalau jendela diubah ukurannya, gambar diskalakan
@@ -125,7 +131,7 @@ WaylandCompositor {
                                 onClicked: {
                                     confirm.visible = false
                                     comp.closeConfirmed = true
-                                    control.shutdown()
+                                    comp.closeNow()
                                 }
                             }
                         }

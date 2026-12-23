@@ -124,12 +124,18 @@ void WaydroidControl::shutdown()
     setBusy(true);
 
     auto finish = [this]() {
+        static bool done = false;   // bisa dipanggil dua kali (selesai + batas waktu)
+        if (done)
+            return;
+        done = true;
         if (m_client && m_client->state() != QProcess::NotRunning) {
             m_client->terminate();
             if (!m_client->waitForFinished(3000))
                 m_client->kill();
         }
-        QCoreApplication::quit();
+        // Jangan pakai quit(): di Qt 6, quit() meminta jendela menutup dulu,
+        // dan jendela kita menolak (onClosing), jadi aplikasi tidak pernah keluar.
+        QCoreApplication::exit(0);
     };
 
     if (testMode() || !m_stopOnExit || QStandardPaths::findExecutable("waydroid").isEmpty()) {
