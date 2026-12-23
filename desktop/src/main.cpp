@@ -1,0 +1,65 @@
+#include <QCommandLineParser>
+#include <QGuiApplication>
+#include <QQmlApplicationEngine>
+#include <QQmlContext>
+#include <QUrl>
+#include <QtWaylandCompositor/QWaylandCompositor>
+#include <QtWaylandCompositor/QWaylandViewporter>
+
+#include "waydroidcontrol.h"
+
+int main(int argc, char *argv[])
+{
+    // Terima buffer dari GPU (dmabuf, dipakai Waydroid/Mesa) dan wayland-egl.
+    // Pakai nama QT_WAYLAND_HARDWARE_INTEGRATION: hanya dibaca bagian
+    // compositor. QT_WAYLAND_CLIENT_BUFFER_INTEGRATION juga dibaca oleh jendela
+    // kita sendiri (sebagai klien GNOME) dan membuat OpenGL-nya gagal.
+    if (qEnvironmentVariableIsEmpty("QT_WAYLAND_HARDWARE_INTEGRATION"))
+        qputenv("QT_WAYLAND_HARDWARE_INTEGRATION", "linux-dmabuf-unstable-v1;wayland-egl");
+
+    QGuiApplication app(argc, argv);
+    QGuiApplication::setApplicationName("waydroid-desktop");
+    QGuiApplication::setApplicationDisplayName("Waydroid Desktop");
+    QGuiApplication::setDesktopFileName("waydroid-desktop");
+    // Penutupan jendela diatur sendiri (tanya dulu, matikan sesi, baru keluar).
+    QGuiApplication::setQuitOnLastWindowClosed(false);
+
+    QCommandLineParser parser;
+    parser.setApplicationDescription("Jendela desktop untuk Waydroid");
+    parser.addHelpOption();
+    QCommandLineOption widthOpt("width", "Lebar layar Android.", "px", "1280");
+    QCommandLineOption heightOpt("height", "Tinggi layar Android.", "px", "720");
+    QCommandLineOption socketOpt("socket", "Nama socket Wayland.", "nama", "waydroid-desktop-0");
+    QCommandLineOption testOpt("test-client",
+        "Mode uji: jalankan program ini (mis. gnome-calculator) di dalam jendela, bukan Waydroid.",
+        "perintah");
+    QCommandLineOption noStopOpt("no-stop", "Jangan jalankan 'waydroid session stop' saat ditutup.");
+    parser.addOptions({widthOpt, heightOpt, socketOpt, testOpt, noStopOpt});
+    parser.process(app);
+
+    const QString socketName = parser.value(socketOpt);
+    WaydroidControl control(socketName, parser.value(testOpt), !parser.isSet(noStopOpt));
+
+    QQmlApplicationEngine engine;
+    engine.rootContext()->setContextProperty("control", &control);
+    engine.setInitialProperties({
+        {"socketName", socketName},
+        {"screenWidth", parser.value(widthOpt).toInt()},
+        {"screenHeight", parser.value(heightOpt).toInt()},
+    });
+    QObject::connect(&engine, &QQmlApplicationEngine::objectCreationFailed, &app,
+                     [] { QCoreApplication::exit(1); }, Qt::QueuedConnection);
+    engine.load(QUrl(QStringLiteral("qrc:/qml/Main.qml")));
+    if (engine.rootObjects().isEmpty())
+        return 1;
+
+    // wp_viewporter: opsional bagi Waydroid, membuatnya bisa memakai lapisan
+    // latar terpisah. Ditambahkan sebelum event loop, jadi sebelum Waydroid
+    // tersambung.
+    if (auto *compositor = qobject_cast<QWaylandCompositor *>(engine.rootObjects().first())) {
+        auto *viewporter = new QWaylandViewporter(compositor);
+        viewporter->initialize();
+    }
+
+    return app.exec();
+}
