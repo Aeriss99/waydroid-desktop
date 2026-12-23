@@ -124,6 +124,7 @@ Other options: `--width 1600 --height 900`, `--no-stop` (keep the session runnin
 - Open only one window. A second window with the same socket name closes right away.
 - Status: stage 1 prototype (window, minimize and close buttons, mouse and keyboard). A side menu (Home, Back, screenshot, volume, install APK) comes later.
 
-## License
+## Lisensi / License
 
-GPL-3.0, the same as Waydroid. See [LICENSE](../LICENSE).
+- Waydroid Desktop (`desktop/`, `README-DESKTOP.md`): GPL-3.0, lihat / see [LICENSE-DESKTOP](LICENSE-DESKTOP).
+- Waydroid (semua file lain / all other files): GPL-3.0, lihat / see [LICENSE](LICENSE) dan / and [README.md](README.md).
