@@ -68,7 +68,9 @@ Uji tanpa Waydroid (Kalkulator GNOME tampil di dalam jendela):
 ~/.local/bin/waydroid-desktop --test-client gnome-calculator
 ```
 
-Pilihan lain: `--width 1600 --height 900`, `--no-stop` (tidak mematikan sesi saat jendela ditutup), `--help`.
+Pilihan lain: `--width 1600 --height 900`, `--no-stop` (tidak mematikan sesi saat jendela ditutup), `--self-test FOLDER` (uji otomatis resize, maximize, minimize dan simpan foto), `--help`.
+
+Ukuran jendela bebas diubah atau di-maximize. Layar Android tetap 1280x720 di dalamnya dan ikut membesar atau mengecil dengan perbandingan sisi yang sama (ada garis hitam di sisi yang tersisa).
 
 ### Catatan
 
@@ -143,7 +145,9 @@ Test without Waydroid (GNOME Calculator appears inside the window):
 ~/.local/bin/waydroid-desktop --test-client gnome-calculator
 ```
 
-Other options: `--width 1600 --height 900`, `--no-stop` (keep the session running when the window closes), `--help`.
+Other options: `--width 1600 --height 900`, `--no-stop` (keep the session running when the window closes), `--self-test FOLDER` (automatic resize, maximize and minimize test that saves screenshots), `--help`.
+
+You can resize or maximize the window freely. The Android screen stays 1280x720 inside it and scales up or down with the same aspect ratio (black bars fill the rest).
 
 ### Notes
 

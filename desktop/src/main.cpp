@@ -52,8 +52,11 @@ int main(int argc, char *argv[])
     QCommandLineOption testOpt("test-client",
         "Mode uji: jalankan program ini (mis. gnome-calculator) di dalam jendela, bukan Waydroid.",
         "perintah");
+    QCommandLineOption selfTestOpt("self-test",
+        "Uji otomatis: ubah ukuran, maximize, minimize, simpan foto ke folder ini, lalu tutup.",
+        "folder");
     QCommandLineOption noStopOpt("no-stop", "Jangan jalankan 'waydroid session stop' saat ditutup.");
-    parser.addOptions({widthOpt, heightOpt, socketOpt, testOpt, noStopOpt});
+    parser.addOptions({widthOpt, heightOpt, socketOpt, testOpt, selfTestOpt, noStopOpt});
     parser.process(app);
 
     const QString socketName = parser.value(socketOpt);
@@ -65,6 +68,7 @@ int main(int argc, char *argv[])
         {"socketName", socketName},
         {"screenWidth", parser.value(widthOpt).toInt()},
         {"screenHeight", parser.value(heightOpt).toInt()},
+        {"selfTestDir", parser.value(selfTestOpt)},
     });
     QObject::connect(&engine, &QQmlApplicationEngine::objectCreationFailed, &app,
                      [] { QCoreApplication::exit(1); }, Qt::QueuedConnection);

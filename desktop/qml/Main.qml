@@ -11,6 +11,9 @@ WaylandCompositor {
     property int screenWidth: 1280
     property int screenHeight: 720
     property bool closeConfirmed: false
+    // Mode uji (--self-test DIR): ubah ukuran jendela sendiri dan simpan foto.
+    property string selfTestDir: ""
+    property var androidItem: null
 
     function startClient() { control.start() }
     // Sembunyikan jendela dulu supaya terasa langsung tertutup, lalu matikan
@@ -66,7 +69,8 @@ WaylandCompositor {
                         x: Math.round((screen.width - width * fit) / 2)
                         y: Math.round((screen.height - height * fit) / 2)
                         onSurfaceDestroyed: surfaces.remove(index)
-                        Component.onCompleted: takeFocus()
+                        Component.onCompleted: { takeFocus(); comp.androidItem = this }
+                        onWidthChanged: console.log("[android] ukuran layar Android:", width, "x", height)
                     }
                 }
             }
@@ -156,6 +160,10 @@ WaylandCompositor {
 
     XdgShell {
         onToplevelCreated: (toplevel, xdgSurface) => {
+            // Kunci ukuran "layar" yang dilaporkan ke Android. Kalau ikut
+            // berubah saat jendela di-resize, Waydroid ikut menskalakan
+            // gambarnya sendiri dan hasilnya terskala dua kali (terpotong).
+            output.sizeFollowsWindow = false
             surfaces.append({ shellSurface: xdgSurface })
             // Waydroid memakai ukuran ini untuk layar Android.
             toplevel.sendMaximized(Qt.size(win.width, win.height))
@@ -168,4 +176,50 @@ WaylandCompositor {
     }
 
     // wp_viewporter ditambahkan dari main.cpp (Qt 6.4 belum punya tipe QML-nya).
+
+    // ---- Mode uji otomatis ----
+    property int selfTestStep: -1
+    readonly property var selfTestSteps: [
+        { name: "01-normal",         act: function() {} },
+        { name: "02-resize-1600x900", act: function() { win.width = 1600; win.height = 900 } },
+        { name: "03-resize-900x700",  act: function() { win.width = 900; win.height = 700 } },
+        { name: "04-maximized",      act: function() { win.showMaximized() } },
+        // Wayland tidak mengizinkan aplikasi memunculkan dirinya sendiri dari
+        // minimize (pengguna harus klik ikon di dock), jadi uji berhenti di sini.
+        // Saat diminimize, jendela tidak digambar, jadi tidak bisa dipotret.
+        { name: "05-minimized",      act: function() { win.showMinimized() }, noGrab: true }
+    ]
+    function selfTestLog(name) {
+        var a = androidItem
+        console.log("[selftest]", name, "jendela", win.width + "x" + win.height,
+                    "visibility", win.visibility,
+                    "android", a ? (a.width + "x" + a.height + " skala " + a.scale.toFixed(3)
+                                    + " posisi " + a.x + "," + a.y) : "-")
+    }
+    onAndroidItemChanged: if (androidItem && selfTestDir.length > 0 && selfTestStep < 0) selfTestStart.start()
+    property Timer selfTestStart: Timer { interval: 25000; onTriggered: comp.selfTestNext() }
+    property Timer selfTestWait: Timer {
+        interval: 4000
+        onTriggered: {
+            var step = comp.selfTestSteps[comp.selfTestStep]
+            comp.selfTestLog(step.name)
+            if (step.noGrab) { comp.selfTestNext(); return }
+            var path = comp.selfTestDir + "/" + step.name + ".png"
+            var ok = screen.grabToImage(function(r) {
+                console.log("[selftest] simpan", path, r.saveToFile(path))
+                comp.selfTestNext()
+            })
+            if (!ok) { console.log("[selftest] gagal memotret", step.name); comp.selfTestNext() }
+        }
+    }
+    function selfTestNext() {
+        selfTestStep++
+        if (selfTestStep >= selfTestSteps.length) {
+            console.log("[selftest] selesai")
+            closeNow()
+            return
+        }
+        selfTestSteps[selfTestStep].act()
+        selfTestWait.start()
+    }
 }
