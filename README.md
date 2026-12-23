@@ -1,5 +1,7 @@
 > **Waydroid Desktop (fork)**
 >
+> Branch `main` = Waydroid resmi tanpa perubahan. Branch `desktop-app` = tambahan buatan fork ini. / Branch `main` = unmodified official Waydroid. Branch `desktop-app` = this fork's addition.
+>
 > 🇮🇩 Fork ini menambahkan folder [`desktop/`](desktop/README.md): aplikasi yang menampilkan Waydroid di jendela desktop biasa (bar judul, minimize, X), khusus Ubuntu/Linux. Kode Waydroid asli tidak diubah. Proyek asli: [waydroid/waydroid](https://github.com/waydroid/waydroid). Cara pasang dan build: [desktop/README.md](desktop/README.md#bahasa-indonesia).
 >
 > 🇬🇧 This fork adds the [`desktop/`](desktop/README.md) folder: an app that shows Waydroid in a regular desktop window (title bar, minimize, close), Ubuntu/Linux only. The original Waydroid code is unmodified. Upstream project: [waydroid/waydroid](https://github.com/waydroid/waydroid). Install and build steps: [desktop/README.md](desktop/README.md#english).
