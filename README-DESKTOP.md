@@ -72,14 +72,18 @@ Pilihan lain: `--width 1600 --height 900` (atur resolusi Android sendiri), `--re
 
 **Layar penuh.** Saat pertama kali dibuka, jendela di-maximize sebentar untuk mengukur luas layar, lalu Android dinyalakan dengan resolusi persis seukuran itu (disimpan di `~/.config/waydroid-desktop/`). Jadi saat di-maximize, Android penuh tanpa garis hitam, dan jendela biasa memakai perbandingan sisi yang sama. Waydroid hanya membaca ukuran layar saat Android menyala, jadi kalau jendela ditarik ke bentuk lain, gambar diskalakan dan sisanya diisi hitam.
 
-**Menu samping** (kanan): **＋ Vol** / **－ Vol** (10% sekali klik) dan **Mute**. Yang diatur hanya suara dari Android, lewat `pactl`, tanpa sudo.
+**Menu samping melayang** (kanan): tersembunyi otomatis supaya layar Android tetap penuh. Arahkan mouse ke tepi kanan jendela (atau klik garis tipis di tepi kanan) untuk memunculkannya; menu hilang sendiri setelah mouse keluar, atau klik **» Sembunyi**.
+- **⏻ Power**: *Kunci layar* (Android ditidurkan/dibekukan, klik untuk membangunkan), *Restart Android*, *Matikan Android*.
+- **＋ Vol** / **－ Vol** (10% sekali klik) dan **Mute**: hanya suara dari Android, lewat `pactl`, tanpa sudo.
+
+Selalu buka lewat ikon **Waydroid Desktop**. Ikon aplikasi Android yang dibuat Waydroid (misalnya ikon game di Show Apps) membuka aplikasi di luar jendela ini.
 
 ### Catatan
 
 - Kalau sesi Waydroid sudah berjalan sebelum aplikasi ini dibuka, aplikasi **tidak** menghentikannya, supaya progres game aman. Simpan progres game, jalankan `waydroid session stop`, lalu buka aplikasi ini lagi.
 - Tombol X meminta konfirmasi dulu, lalu menjalankan `waydroid session stop`.
 - Buka satu jendela saja. Jendela kedua dengan nama socket yang sama akan langsung tertutup.
-- Status: prototipe tahap 1 (jendela, tombol minimize dan X, mouse dan keyboard). Menu samping: volume dan mute sudah ada; Home, Back, screenshot, dan install APK menyusul.
+- Status: prototipe tahap 1 (jendela, tombol minimize dan X, mouse dan keyboard). Menu samping: power, volume, dan mute sudah ada; Home, Back, screenshot, dan install APK menyusul.
 
 ---
 
@@ -151,14 +155,18 @@ Other options: `--width 1600 --height 900` (set the Android resolution yourself)
 
 **Full screen.** On first launch the window maximizes briefly to measure the screen, then Android starts at exactly that resolution (saved in `~/.config/waydroid-desktop/`). Maximized, Android fills the window with no black bars, and the normal window uses the same aspect ratio. Waydroid reads the screen size only when Android boots, so if you drag the window to another shape the image is scaled and the rest is filled with black.
 
-**Side menu** (right): **＋ Vol** / **－ Vol** (10% per click) and **Mute**. It changes only Android's sound, through `pactl`, without sudo.
+**Floating side menu** (right): hidden automatically so the Android screen stays full. Move the mouse to the right edge of the window (or click the thin line there) to show it; it hides again when the mouse leaves, or click **» Sembunyi**.
+- **⏻ Power**: *Kunci layar* (lock: Android is put to sleep/frozen, click to wake), *Restart Android*, *Matikan Android* (shut down).
+- **＋ Vol** / **－ Vol** (10% per click) and **Mute**: Android's sound only, through `pactl`, without sudo.
+
+Always start from the **Waydroid Desktop** icon. Android app icons created by Waydroid (for example a game icon in Show Apps) open the app outside this window.
 
 ### Notes
 
 - If a Waydroid session is already running when the app starts, the app does **not** stop it, so game progress stays safe. Save your game, run `waydroid session stop`, then open the app again.
 - The close button asks for confirmation first, then runs `waydroid session stop`.
 - Open only one window. A second window with the same socket name closes right away.
-- Status: stage 1 prototype (window, minimize and close buttons, mouse and keyboard). Side menu: volume and mute are done; Home, Back, screenshot and install APK come later.
+- Status: stage 1 prototype (window, minimize and close buttons, mouse and keyboard). Side menu: power, volume and mute are done; Home, Back, screenshot and install APK come later.
 
 ## Lisensi / License
 

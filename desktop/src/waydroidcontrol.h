@@ -17,6 +17,8 @@ class WaydroidControl : public QObject
     // -1 = belum ada suara dari Android.
     Q_PROPERTY(int volume READ volume NOTIFY volumeChanged)
     Q_PROPERTY(bool muted READ muted NOTIFY volumeChanged)
+    // Android sedang "tidur" (container dibekukan lewat tombol Kunci layar).
+    Q_PROPERTY(bool frozen READ frozen NOTIFY frozenChanged)
 
 public:
     WaydroidControl(QString socketName, QString testClient, bool stopOnExit,
@@ -27,6 +29,12 @@ public:
     bool testMode() const { return !m_testClient.isEmpty(); }
     int volume() const { return m_volume; }
     bool muted() const { return m_muted; }
+    bool frozen() const { return m_frozen; }
+
+    // Kunci layar: bekukan / cairkan container Android lewat D-Bus Waydroid
+    // (tanpa root). Android dan game berhenti sementara, seperti HP tidur.
+    Q_INVOKABLE void freeze();
+    Q_INVOKABLE void unfreeze();
 
     // Atur volume tanpa root: lewat pactl ke aliran suara Waydroid.
     Q_INVOKABLE void changeVolume(int deltaPercent);
@@ -37,6 +45,8 @@ public:
     // Waydroid. Waydroid hanya membacanya sekali saat Android menyala.
     Q_INVOKABLE void setOutputMode(QObject *output, int width, int height);
     Q_INVOKABLE QSize savedAndroidSize() const;
+    // Matikan lalu nyalakan lagi Android tanpa menutup jendela.
+    Q_INVOKABLE void restart();
     Q_INVOKABLE void saveAndroidSize(int width, int height);
 
     // Dipanggil dari QML setelah socket Wayland siap.
@@ -48,6 +58,7 @@ signals:
     void statusChanged();
     void busyChanged();
     void volumeChanged();
+    void frozenChanged();
 
 private:
     void setStatus(const QString &s);
@@ -65,5 +76,8 @@ private:
     int m_volume = -1;
     bool m_muted = false;
     bool m_shuttingDown = false;
+    bool m_restarting = false;
+    bool m_frozen = false;
+    bool containerCall(const QString &method);
     QProcess *m_client = nullptr;
 };

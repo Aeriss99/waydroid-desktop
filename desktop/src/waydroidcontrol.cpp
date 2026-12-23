@@ -76,7 +76,7 @@ void WaydroidControl::launchClient(const QString &program, const QStringList &ar
         setStatus(QStringLiteral("Gagal menjalankan %1: %2").arg(program, m_client->errorString()));
     });
     connect(m_client, &QProcess::finished, this, [this](int code, QProcess::ExitStatus) {
-        if (m_shuttingDown)
+        if (m_shuttingDown || m_restarting)
             return;
         setStatus(QStringLiteral("Program berhenti (kode %1). Lihat pesan di terminal.").arg(code));
     });
@@ -127,6 +127,7 @@ void WaydroidControl::shutdown()
     if (m_shuttingDown)
         return;
     m_shuttingDown = true;
+    unfreeze();
     setBusy(true);
 
     auto finish = [this]() {
@@ -241,11 +242,82 @@ void WaydroidControl::setOutputMode(QObject *obj, int width, int height)
 QSize WaydroidControl::savedAndroidSize() const
 {
     QSettings settings("waydroid-desktop", "waydroid-desktop");
-    return settings.value("android/size").toSize();
+    return settings.value("android/fullSize").toSize();
 }
 
 void WaydroidControl::saveAndroidSize(int width, int height)
 {
     QSettings settings("waydroid-desktop", "waydroid-desktop");
-    settings.setValue("android/size", QSize(width, height));
+    settings.setValue("android/fullSize", QSize(width, height));
+}
+
+// ---- Restart ----
+
+void WaydroidControl::restart()
+{
+    if (m_busy || m_shuttingDown || testMode())
+        return;
+    unfreeze();
+    m_restarting = true;
+    setBusy(true);
+    setStatus(QStringLiteral("Menyalakan ulang Android ..."));
+
+    auto again = [this]() {
+        if (!m_restarting)
+            return;
+        if (m_client) {
+            if (m_client->state() != QProcess::NotRunning) {
+                m_client->terminate();
+                if (!m_client->waitForFinished(3000))
+                    m_client->kill();
+            }
+            m_client->deleteLater();
+            m_client = nullptr;
+        }
+        m_restarting = false;
+        setBusy(false);
+        start();
+    };
+    auto *stop = new QProcess(this);
+    stop->setProcessChannelMode(QProcess::ForwardedChannels);
+    connect(stop, &QProcess::finished, this, again);
+    connect(stop, &QProcess::errorOccurred, this, again);
+    QTimer::singleShot(20000, this, again);
+    stop->start("waydroid", {"session", "stop"});
+}
+
+// ---- Kunci layar (bekukan Android) ----
+
+bool WaydroidControl::containerCall(const QString &method)
+{
+    QProcess p;
+    p.start("gdbus", {"call", "--system", "--dest", "id.waydro.Container",
+                      "--object-path", "/ContainerManager",
+                      "--method", "id.waydro.ContainerManager." + method});
+    const bool ok = p.waitForFinished(10000) && p.exitStatus() == QProcess::NormalExit
+                    && p.exitCode() == 0;
+    if (!ok)
+        qWarning().noquote() << "[kunci]" << method << "gagal:" << p.readAllStandardError().trimmed();
+    return ok;
+}
+
+void WaydroidControl::freeze()
+{
+    if (m_frozen || m_busy || testMode())
+        return;
+    if (containerCall("Freeze")) {
+        m_frozen = true;
+        emit frozenChanged();
+        qInfo() << "[kunci] Android ditidurkan";
+    }
+}
+
+void WaydroidControl::unfreeze()
+{
+    if (!m_frozen)
+        return;
+    containerCall("Unfreeze");
+    m_frozen = false;
+    emit frozenChanged();
+    qInfo() << "[kunci] Android dibangunkan";
 }

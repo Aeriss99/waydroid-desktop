@@ -11,27 +11,29 @@ WaylandCompositor {
     property int screenWidth: 1280
     property int screenHeight: 720
     property bool closeConfirmed: false
-    property int sidebarWidth: 60
+    property int sidebarWidth: 64
     property var androidToplevel: null
-
-    property Timer volumePoll: Timer {
-        interval: 2000; repeat: true; running: surfaces.count > 0
-        onTriggered: control.refreshVolume()
-    }
-    // Mode uji (--self-test DIR): ubah ukuran jendela sendiri dan simpan foto.
-    property string selfTestDir: ""
     property var androidItem: null
 
+    // Mode uji (--self-test DIR): ubah ukuran jendela sendiri dan simpan foto.
+    property string selfTestDir: ""
+
+    property Timer volumePoll: Timer {
+        interval: 2000; repeat: true; running: surfaces.count > 0 && comp.menuOpen
+        onTriggered: control.refreshVolume()
+    }
+
+    // ---- Ukuran layar Android ----
+    // Waydroid hanya membaca ukuran layar saat Android menyala, jadi ukuran
+    // diambil dari area jendela yang di-maximize (sekali, lalu disimpan).
     property int androidWidth: 0
     property int androidHeight: 0
 
-    // Langkah awal: tentukan ukuran layar Android, baru nyalakan Android.
     function startClient() {
         if (androidWidth >= 100 && androidHeight >= 100) {
             applyAndroidSize()
             return
         }
-        // Belum tahu ukurannya: maximize sebentar untuk mengukur area penuh.
         win.showMaximized()
         measureTimer.start()
     }
@@ -51,9 +53,31 @@ WaylandCompositor {
     function applyAndroidSize() {
         control.setOutputMode(output, androidWidth, androidHeight)
         // Jendela biasa: ~70% dari ukuran penuh, perbandingan sisi sama.
-        win.width = Math.round(androidWidth * 0.7) + sidebarWidth
+        win.width = Math.round(androidWidth * 0.7)
         win.height = Math.round(androidHeight * 0.7)
         control.start()
+    }
+
+    // ---- Menutup, restart, kunci layar ----
+    // "close" atau "restart": aksi yang menunggu konfirmasi.
+    property string pendingAction: ""
+    function ask(action) {
+        powerMenu.visible = false
+        if (surfaces.count === 0 || control.testMode) {
+            doAction(action)
+            return
+        }
+        pendingAction = action
+        confirm.visible = true
+    }
+    function doAction(action) {
+        confirm.visible = false
+        if (action === "close") {
+            closeConfirmed = true
+            closeNow()
+        } else if (action === "restart") {
+            control.restart()
+        }
     }
     // Sembunyikan jendela dulu supaya terasa langsung tertutup, lalu matikan
     // Android di belakang dan keluar.
@@ -61,6 +85,23 @@ WaylandCompositor {
         win.visible = false
         control.shutdown()
     }
+    function lockScreen() {
+        powerMenu.visible = false
+        menuOpen = false
+        control.freeze()
+    }
+
+    // ---- Menu samping melayang ----
+    property bool menuOpen: false
+    function showMenu() {
+        menuOpen = true
+        hideTimer.restart()
+    }
+    property Timer hideTimer: Timer {
+        interval: 1500
+        onTriggered: if (!sideHover.hovered && !powerMenu.visible) comp.menuOpen = false
+    }
+
     onCreatedChanged: if (created) Qt.callLater(startClient)
     Component.onCompleted: if (created) Qt.callLater(startClient)
 
@@ -72,7 +113,7 @@ WaylandCompositor {
 
         window: Window {
             id: win
-            width: comp.screenWidth + comp.sidebarWidth
+            width: comp.screenWidth
             height: comp.screenHeight
             minimumWidth: 320
             minimumHeight: 180
@@ -84,21 +125,18 @@ WaylandCompositor {
                 close.accepted = false
                 if (control.busy)
                     return
-                if (!comp.closeConfirmed && surfaces.count > 0 && !control.testMode) {
-                    confirm.visible = true
+                if (comp.closeConfirmed) {
+                    comp.closeNow()
                     return
                 }
-                comp.closeNow()
+                comp.ask("close")
             }
 
-            // Layar Android. Kalau jendela diubah ukurannya, gambar diskalakan
-            // supaya pas; koordinat mouse ikut diskalakan oleh Qt Quick.
+            // Layar Android, selebar jendela. Kalau bentuk jendela berbeda,
+            // gambar diskalakan supaya pas; koordinat mouse ikut diskalakan.
             Item {
                 id: screen
-                anchors.left: parent.left
-                anchors.top: parent.top
-                anchors.bottom: parent.bottom
-                anchors.right: sidebar.left
+                anchors.fill: parent
                 clip: true
 
                 Repeater {
@@ -118,14 +156,49 @@ WaylandCompositor {
                 }
             }
 
-            // Menu samping.
-            Rectangle {
-                id: sidebar
+            // Tepi kanan: arahkan mouse ke sini untuk memunculkan menu.
+            // HoverHandler tidak menghalangi mouse ke Android.
+            Item {
+                id: hotZone
                 anchors.right: parent.right
                 anchors.top: parent.top
                 anchors.bottom: parent.bottom
+                width: 6
+                HoverHandler { onHoveredChanged: if (hovered) comp.showMenu() }
+            }
+
+            // Tab kecil di tepi kanan, tanda bahwa ada menu. Bisa diklik juga.
+            Rectangle {
+                anchors.right: parent.right
+                anchors.verticalCenter: parent.verticalCenter
+                width: 5
+                height: 64
+                radius: 2.5
+                color: "white"
+                opacity: comp.menuOpen ? 0 : 0.35
+                visible: surfaces.count > 0
+                Behavior on opacity { NumberAnimation { duration: 150 } }
+                TapHandler {
+                    margin: 10
+                    onTapped: comp.showMenu()
+                }
+            }
+
+            Rectangle {
+                id: sidebar
                 width: comp.sidebarWidth
-                color: "#202124"
+                anchors.top: parent.top
+                anchors.bottom: parent.bottom
+                x: comp.menuOpen ? parent.width - width : parent.width
+                color: "#e6202124"
+                Behavior on x { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
+
+                HoverHandler {
+                    id: sideHover
+                    onHoveredChanged: if (hovered) hideTimer.stop(); else hideTimer.restart()
+                }
+                // Tahan klik di area kosong menu supaya tidak tembus ke Android.
+                MouseArea { anchors.fill: parent }
 
                 Column {
                     anchors.horizontalCenter: parent.horizontalCenter
@@ -133,6 +206,14 @@ WaylandCompositor {
                     anchors.topMargin: 12
                     spacing: 6
 
+                    SideButton {
+                        id: powerButton
+                        glyph: "⏻"
+                        label: "Power"
+                        glyphColor: "#ff8a80"
+                        onClicked: powerMenu.visible = !powerMenu.visible
+                    }
+                    Rectangle { width: 40; height: 1; color: "#3c3d41"; anchors.horizontalCenter: parent.horizontalCenter }
                     SideButton {
                         glyph: "+"
                         label: "Vol"
@@ -158,6 +239,71 @@ WaylandCompositor {
                         onClicked: control.toggleMute()
                     }
                 }
+
+                SideButton {
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    anchors.bottom: parent.bottom
+                    anchors.bottomMargin: 12
+                    glyph: "»"
+                    label: "Sembunyi"
+                    onClicked: { powerMenu.visible = false; comp.menuOpen = false }
+                }
+            }
+
+            // Pilihan tombol power, muncul di kiri menu samping.
+            Rectangle {
+                id: powerMenu
+                visible: false
+                anchors.right: sidebar.left
+                anchors.rightMargin: 8
+                y: 12
+                width: 210
+                height: powerCol.implicitHeight + 16
+                radius: 10
+                color: "#f02b2c2f"
+                border.color: "#3c3d41"
+                onVisibleChanged: if (!visible) hideTimer.restart()
+
+                Column {
+                    id: powerCol
+                    anchors.centerIn: parent
+                    width: parent.width - 16
+                    spacing: 2
+                    MenuItem { text: "Kunci layar (tidurkan)"; onClicked: comp.lockScreen() }
+                    MenuItem { text: "Restart Android"; onClicked: comp.ask("restart") }
+                    MenuItem { text: "Matikan Android"; danger: true; onClicked: comp.ask("close") }
+                }
+            }
+
+            // Layar terkunci: Android dibekukan. Klik untuk membangunkan.
+            Rectangle {
+                id: lockOverlay
+                visible: control.frozen
+                anchors.fill: parent
+                color: "#e6000000"
+                MouseArea { anchors.fill: parent; onClicked: control.unfreeze() }
+                Column {
+                    anchors.centerIn: parent
+                    spacing: 10
+                    Text {
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        text: "⏻"
+                        color: "#9aa0a6"
+                        font.pixelSize: 48
+                    }
+                    Text {
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        text: "Android sedang tidur"
+                        color: "white"
+                        font.pixelSize: 20
+                    }
+                    Text {
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        text: "Klik di mana saja untuk membangunkan"
+                        color: "#9aa0a6"
+                        font.pixelSize: 14
+                    }
+                }
             }
 
             // Pesan status (menyalakan, error, mematikan).
@@ -178,7 +324,7 @@ WaylandCompositor {
                 }
             }
 
-            // Konfirmasi sebelum menutup: progres game bisa hilang.
+            // Konfirmasi sebelum mematikan atau restart: progres game bisa hilang.
             Rectangle {
                 id: confirm
                 visible: false
@@ -205,7 +351,9 @@ WaylandCompositor {
                             wrapMode: Text.WordWrap
                             color: "white"
                             font.pixelSize: 16
-                            text: "Tutup Android?\n\nSimpan progres game dulu. Menutup jendela akan mematikan sesi Waydroid."
+                            text: comp.pendingAction === "restart"
+                                  ? "Restart Android?\n\nSimpan progres game dulu. Android akan dimatikan lalu dinyalakan lagi."
+                                  : "Matikan Android?\n\nSimpan progres game dulu. Sesi Waydroid akan dimatikan dan jendela ditutup."
                         }
                         Row {
                             spacing: 12
@@ -215,13 +363,9 @@ WaylandCompositor {
                                 onClicked: confirm.visible = false
                             }
                             DialogButton {
-                                label: "Tutup"
+                                label: comp.pendingAction === "restart" ? "Restart" : "Matikan"
                                 accent: true
-                                onClicked: {
-                                    confirm.visible = false
-                                    comp.closeConfirmed = true
-                                    comp.closeNow()
-                                }
+                                onClicked: comp.doAction(comp.pendingAction)
                             }
                         }
                     }
@@ -234,16 +378,17 @@ WaylandCompositor {
         property string glyph
         property string label
         property int glyphSize: 22
+        property color glyphColor: "white"
         signal clicked()
-        width: 48
-        height: 48
+        width: 52
+        height: 50
         radius: 10
         color: sbma.pressed ? "#5a5c61" : (sbma.containsMouse ? "#3c3d41" : "transparent")
         Text {
             anchors.horizontalCenter: parent.horizontalCenter
             y: 4
             text: parent.glyph
-            color: "white"
+            color: parent.glyphColor
             font.pixelSize: parent.glyphSize
         }
         Text {
@@ -255,6 +400,24 @@ WaylandCompositor {
             font.pixelSize: 10
         }
         MouseArea { id: sbma; anchors.fill: parent; hoverEnabled: true; onClicked: parent.clicked() }
+    }
+
+    component MenuItem: Rectangle {
+        property string text
+        property bool danger: false
+        signal clicked()
+        width: parent ? parent.width : 190
+        height: 38
+        radius: 6
+        color: mima.containsMouse ? "#3c3d41" : "transparent"
+        Text {
+            anchors.verticalCenter: parent.verticalCenter
+            x: 12
+            text: parent.text
+            color: parent.danger ? "#ff8a80" : "white"
+            font.pixelSize: 14
+        }
+        MouseArea { id: mima; anchors.fill: parent; hoverEnabled: true; onClicked: parent.clicked() }
     }
 
     component DialogButton: Rectangle {
@@ -289,20 +452,20 @@ WaylandCompositor {
     // ---- Mode uji otomatis ----
     property int selfTestStep: -1
     readonly property var selfTestSteps: [
-        { name: "01-normal",         act: function() {} },
-        { name: "01b-volume",        act: function() { control.changeVolume(-10); control.changeVolume(10) }, noGrab: true },
-        { name: "02-resize-besar",   act: function() { win.width = Math.round(comp.androidWidth * 0.85) + comp.sidebarWidth; win.height = Math.round(comp.androidHeight * 0.85) } },
-        { name: "03-resize-900x700",  act: function() { win.width = 900; win.height = 700 } },
-        { name: "04-maximized",      act: function() { win.showMaximized() } },
-        // Wayland tidak mengizinkan aplikasi memunculkan dirinya sendiri dari
-        // minimize (pengguna harus klik ikon di dock), jadi uji berhenti di sini.
-        // Saat diminimize, jendela tidak digambar, jadi tidak bisa dipotret.
-        { name: "05-minimized",      act: function() { win.showMinimized() }, noGrab: true }
+        { name: "01-normal",          act: function() {} },
+        { name: "02-menu-terbuka",    act: function() { comp.showMenu(); hideTimer.stop() } },
+        { name: "03-menu-power",      act: function() { powerMenu.visible = true } },
+        { name: "04-menu-sembunyi",   act: function() { powerMenu.visible = false; comp.menuOpen = false } },
+        { name: "05-kunci-layar",     act: function() { comp.lockScreen() } },
+        { name: "06-bangun",          act: function() { control.unfreeze() } },
+        { name: "07-maximized",       act: function() { win.showMaximized() } },
+        { name: "08-restart",         act: function() { control.restart() }, wait: 45000 },
+        { name: "09-minimized",       act: function() { win.showMinimized() }, noGrab: true }
     ]
     function selfTestLog(name) {
         var a = androidItem
         console.log("[selftest]", name, "jendela", win.width + "x" + win.height,
-                    "visibility", win.visibility,
+                    "visibility", win.visibility, "menu", menuOpen, "tidur", control.frozen, "surface", surfaces.count,
                     "android", a ? (a.width + "x" + a.height + " skala " + a.scale.toFixed(3)
                                     + " posisi " + a.x + "," + a.y) : "-")
     }
@@ -315,7 +478,7 @@ WaylandCompositor {
             comp.selfTestLog(step.name)
             if (step.noGrab) { comp.selfTestNext(); return }
             var path = comp.selfTestDir + "/" + step.name + ".png"
-            var ok = screen.grabToImage(function(r) {
+            var ok = win.contentItem.grabToImage(function(r) {
                 console.log("[selftest] simpan", path, r.saveToFile(path))
                 comp.selfTestNext()
             })
@@ -329,7 +492,9 @@ WaylandCompositor {
             closeNow()
             return
         }
-        selfTestSteps[selfTestStep].act()
+        var step = selfTestSteps[selfTestStep]
+        step.act()
+        selfTestWait.interval = step.wait ? step.wait : 6000
         selfTestWait.start()
     }
 }
