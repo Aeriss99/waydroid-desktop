@@ -74,7 +74,7 @@ Pilihan lain: `--width 1600 --height 900` (atur resolusi Android sendiri), `--re
 
 **Menu samping melayang** (kanan): tersembunyi otomatis supaya layar Android tetap penuh. Arahkan mouse ke tepi kanan jendela (atau klik garis tipis di tepi kanan) untuk memunculkannya; menu hilang sendiri setelah mouse keluar, atau klik **» Sembunyi**.
 - **⏻ Power**: *Kunci layar* (Android ditidurkan/dibekukan, klik untuk membangunkan), *Restart Android*, *Matikan Android*.
-- **＋ Vol** / **－ Vol** (10% sekali klik) dan **Mute**: hanya suara dari Android, lewat `pactl`, tanpa sudo. Saat ditekan, bar volume dan persentasenya muncul sebentar di atas layar (0–150%; di atas 100% bar berwarna oranye). Volume diingat dan dipakai lagi setiap kali Android berbunyi.
+- **＋ Vol** / **－ Vol** dan **Mute**: mengatur volume media **di dalam Android**, persis seperti tombol volume di HP (satu klik = satu langkah, biasanya 15 langkah). Saat ditekan, bar volume dan persentasenya muncul sebentar di atas layar. Volume diingat dan disetel ulang setiap kali Android menyala. Mute mematikan suara Android lewat `pactl`, tanpa sudo.
 
 **Ikon di Show Apps.** Aplikasi ini merapikan ikon otomatis (tanpa sudo, file Waydroid di `/usr/share` tidak diubah):
 - Ikon **Waydroid** resmi disembunyikan, karena membuka Android di luar jendela ini.
@@ -165,7 +165,7 @@ Other options: `--width 1600 --height 900` (set the Android resolution yourself)
 
 **Floating side menu** (right): hidden automatically so the Android screen stays full. Move the mouse to the right edge of the window (or click the thin line there) to show it; it hides again when the mouse leaves, or click **» Sembunyi**.
 - **⏻ Power**: *Kunci layar* (lock: Android is put to sleep/frozen, click to wake), *Restart Android*, *Matikan Android* (shut down).
-- **＋ Vol** / **－ Vol** (10% per click) and **Mute**: Android's sound only, through `pactl`, without sudo. Pressing them briefly shows a volume bar with the percentage at the top of the screen (0–150%; above 100% the bar turns orange). The volume is remembered and applied whenever Android plays sound.
+- **＋ Vol** / **－ Vol** and **Mute**: control the media volume **inside Android**, just like a phone's volume buttons (one click = one step, usually 15 steps). Pressing them briefly shows a volume bar with the percentage at the top of the screen. The volume is remembered and set again every time Android boots. Mute silences Android's sound through `pactl`, without sudo.
 
 **Show Apps icons.** The app tidies icons automatically (no sudo, Waydroid's files in `/usr/share` are untouched):
 - The official **Waydroid** icon is hidden, because it opens Android outside this window.

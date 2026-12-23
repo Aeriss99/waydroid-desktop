@@ -221,7 +221,7 @@ WaylandCompositor {
                         x: Math.round((screen.width - width * fit) / 2)
                         y: Math.round((screen.height - height * fit) / 2)
                         onSurfaceDestroyed: surfaces.remove(index)
-                        Component.onCompleted: { takeFocus(); comp.androidItem = this; control.androidShown() }
+                        Component.onCompleted: { takeFocus(); comp.androidItem = this; control.setSeat(comp.defaultSeat); control.androidShown() }
                         onWidthChanged: console.log("[android] ukuran layar Android:", width, "x", height)
                     }
                 }
@@ -377,7 +377,6 @@ WaylandCompositor {
                             font.pixelSize: 20
                             anchors.verticalCenter: parent.verticalCenter
                         }
-                        // Bar: 0-100% putih, 100-150% (lebih keras dari normal) oranye.
                         Rectangle {
                             id: osdTrack
                             width: parent.width - osdIcon.width - osdPct.width - 24
@@ -388,12 +387,10 @@ WaylandCompositor {
                             Rectangle {
                                 height: parent.height
                                 radius: 4
-                                width: parent.width * Math.min(control.volume, 150) / 150
-                                color: control.muted ? "#80868b" : (control.volume > 100 ? "#f9ab00" : "white")
+                                width: parent.width * Math.min(control.volume, 100) / 100
+                                color: control.muted ? "#80868b" : "white"
                                 Behavior on width { NumberAnimation { duration: 120 } }
                             }
-                            // Tanda 100%.
-                            Rectangle { x: parent.width * 100 / 150 - 1; width: 2; height: 14; y: -3; color: "#9aa0a6" }
                         }
                         Text {
                             id: osdPct
@@ -404,15 +401,6 @@ WaylandCompositor {
                             font.pixelSize: 16
                             anchors.verticalCenter: parent.verticalCenter
                         }
-                    }
-                    Text {
-                        visible: !control.soundActive
-                        width: parent.width
-                        wrapMode: Text.WordWrap
-                        horizontalAlignment: Text.AlignHCenter
-                        text: "Android sedang tidak berbunyi. Volume ini dipakai begitu ada suara."
-                        color: "#9aa0a6"
-                        font.pixelSize: 12
                     }
                 }
             }
@@ -596,8 +584,8 @@ WaylandCompositor {
     readonly property var selfTestSteps: [
         { name: "01-normal",          act: function() {} },
         { name: "02-menu-terbuka",    act: function() { comp.showMenu(); hideTimer.stop() } },
-        { name: "02b-volume-turun",   act: function() { comp.volumeStep(-10); comp.volumeStep(-10) }, wait: 800 },
-        { name: "02c-volume-naik",    act: function() { comp.volumeStep(10); comp.volumeStep(10) }, wait: 800 },
+        { name: "02b-volume-turun",   act: function() { comp.volumeStep(-10); comp.volumeStep(-10) }, wait: 900 },
+        { name: "02c-volume-naik",    act: function() { comp.volumeStep(10); comp.volumeStep(10) }, wait: 900 },
         { name: "03-menu-power",      act: function() { powerMenu.visible = true } },
         { name: "04-menu-sembunyi",   act: function() { powerMenu.visible = false; comp.menuOpen = false } },
         { name: "05-kunci-layar",     act: function() { comp.lockScreen() } },

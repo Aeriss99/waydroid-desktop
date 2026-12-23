@@ -3,6 +3,9 @@
 #include <QObject>
 #include <QProcess>
 #include <QHash>
+#include <QPointer>
+#include <QTimer>
+#include <QSet>
 #include <QSize>
 #include <QString>
 
@@ -14,8 +17,7 @@ class WaydroidControl : public QObject
     Q_PROPERTY(QString status READ status NOTIFY statusChanged)
     Q_PROPERTY(bool busy READ busy NOTIFY busyChanged)
     Q_PROPERTY(bool testMode READ testMode CONSTANT)
-    // Volume suara Android, 0-150 (disimpan, diterapkan ke aliran "Waydroid"
-    // di PulseAudio/PipeWire setiap kali Android berbunyi).
+    // Volume media di dalam Android, 0-100%.
     Q_PROPERTY(int volume READ volume NOTIFY volumeChanged)
     Q_PROPERTY(bool muted READ muted NOTIFY volumeChanged)
     // Apakah Android sedang mengeluarkan suara (aliran suaranya ada).
@@ -30,9 +32,9 @@ public:
     QString status() const { return m_status; }
     bool busy() const { return m_busy; }
     bool testMode() const { return !m_testClient.isEmpty(); }
-    int volume() const { return m_volume; }
+    int volume() const { return m_steps > 0 ? qRound(100.0 * m_level / m_steps) : 0; }
     bool muted() const { return m_muted; }
-    bool soundActive() const { return !m_streamVolumes.isEmpty(); }
+    bool soundActive() const { return !m_streams.isEmpty(); }
     bool frozen() const { return m_frozen; }
 
     // Kunci layar: bekukan / cairkan container Android lewat D-Bus Waydroid
@@ -44,6 +46,9 @@ public:
     Q_INVOKABLE void changeVolume(int deltaPercent);
     Q_INVOKABLE void toggleMute();
     Q_INVOKABLE void refreshVolume();
+    Q_INVOKABLE void sendAndroidKey(QObject *seat, int evdevCode);
+    // Keyboard Wayland tempat tombol volume dikirim ke Android.
+    Q_INVOKABLE void setSeat(QObject *seat);
 
     // Ukuran layar Android = ukuran "monitor" (wl_output) yang dilaporkan ke
     // Waydroid. Waydroid hanya membacanya sekali saat Android menyala.
@@ -84,12 +89,17 @@ private:
     bool m_stopOnExit;
     QString m_status;
     bool m_busy = false;
-    int m_volume = 100;
+    int m_steps = 15;      // langkah volume media Android
+    int m_level = 15;      // langkah sekarang
     bool m_muted = false;
-    // Aliran suara Waydroid yang sudah diatur: id -> volume yang terakhir kita pasang.
-    QHash<int, int> m_streamVolumes;
+    QSet<int> m_streams;   // aliran suara Waydroid yang sudah diatur
+    QPointer<QObject> m_seat;
+    QList<int> m_keyQueue;
+    QTimer *m_keyTimer = nullptr;
     void saveVolume() const;
-    void applyVolume(int id);
+    void applyStream(int id);
+    void queueKeys(int evdevCode, int count);
+    void syncAndroidVolume();
     bool m_shuttingDown = false;
     bool m_restarting = false;
     bool m_frozen = false;
