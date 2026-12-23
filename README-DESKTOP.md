@@ -42,16 +42,30 @@ cmake -S ~/Development/waydroid-desktop/desktop -B ~/Development/waydroid-deskto
 cmake --build ~/Development/waydroid-desktop/desktop/build -j4
 ```
 
-### 4. Jalankan
+### 4. Pasang ke menu aplikasi (tanpa sudo)
+
+Memasang aplikasi ke `~/.local/bin` dan menambah ikon **Waydroid Desktop** di Show Apps Ubuntu:
 
 ```bash
-~/Development/waydroid-desktop/desktop/build/waydroid-desktop
+cmake -S ~/Development/waydroid-desktop/desktop -B ~/Development/waydroid-desktop/desktop/build -DCMAKE_INSTALL_PREFIX=$HOME/.local
+```
+
+```bash
+cmake --build ~/Development/waydroid-desktop/desktop/build -j4 && cmake --install ~/Development/waydroid-desktop/desktop/build
+```
+
+Setelah itu buka **Show Apps**, cari **Waydroid Desktop**, lalu klik.
+
+### 5. Jalankan dari terminal (opsional)
+
+```bash
+~/.local/bin/waydroid-desktop
 ```
 
 Uji tanpa Waydroid (Kalkulator GNOME tampil di dalam jendela):
 
 ```bash
-~/Development/waydroid-desktop/desktop/build/waydroid-desktop --test-client gnome-calculator
+~/.local/bin/waydroid-desktop --test-client gnome-calculator
 ```
 
 Pilihan lain: `--width 1600 --height 900`, `--no-stop` (tidak mematikan sesi saat jendela ditutup), `--help`.
@@ -103,16 +117,30 @@ cmake -S ~/Development/waydroid-desktop/desktop -B ~/Development/waydroid-deskto
 cmake --build ~/Development/waydroid-desktop/desktop/build -j4
 ```
 
-### 4. Run
+### 4. Add to the app menu (no sudo)
+
+Installs the app to `~/.local/bin` and adds a **Waydroid Desktop** icon to Ubuntu's Show Apps:
 
 ```bash
-~/Development/waydroid-desktop/desktop/build/waydroid-desktop
+cmake -S ~/Development/waydroid-desktop/desktop -B ~/Development/waydroid-desktop/desktop/build -DCMAKE_INSTALL_PREFIX=$HOME/.local
+```
+
+```bash
+cmake --build ~/Development/waydroid-desktop/desktop/build -j4 && cmake --install ~/Development/waydroid-desktop/desktop/build
+```
+
+Then open **Show Apps**, search for **Waydroid Desktop**, and click it.
+
+### 5. Run from a terminal (optional)
+
+```bash
+~/.local/bin/waydroid-desktop
 ```
 
 Test without Waydroid (GNOME Calculator appears inside the window):
 
 ```bash
-~/Development/waydroid-desktop/desktop/build/waydroid-desktop --test-client gnome-calculator
+~/.local/bin/waydroid-desktop --test-client gnome-calculator
 ```
 
 Other options: `--width 1600 --height 900`, `--no-stop` (keep the session running when the window closes), `--help`.

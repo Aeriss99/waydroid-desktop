@@ -1,0 +1,15 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=Waydroid Desktop
+GenericName=Android in a window
+GenericName[id]=Android di dalam jendela
+Comment=Run Waydroid in a regular desktop window
+Comment[id]=Jalankan Waydroid di jendela desktop biasa
+Exec=@WAYDROID_DESKTOP_EXEC@
+Icon=@WAYDROID_DESKTOP_ICON@
+Terminal=false
+Categories=Game;Emulator;
+Keywords=android;waydroid;game;apk;
+StartupNotify=true
+StartupWMClass=waydroid-desktop

@@ -22,4 +22,19 @@ target_link_libraries(waydroid-desktop PRIVATE
     Qt6::Core Qt6::Gui Qt6::Qml Qt6::Quick Qt6::WaylandCompositor
 )
 
-install(TARGETS waydroid-desktop RUNTIME DESTINATION bin)
+include(GNUInstallDirs)
+
+install(TARGETS waydroid-desktop RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
+
+# Shortcut di "Show Apps" Ubuntu. Exec memakai path lengkap, supaya tetap jalan
+# walaupun ~/.local/bin belum ada di PATH.
+set(WAYDROID_DESKTOP_EXEC "${CMAKE_INSTALL_FULL_BINDIR}/waydroid-desktop")
+# Ikon memakai path lengkap juga: folder icons/hicolor milik pengguna kadang
+# dimiliki root (bekas perintah sudo), jadi tidak bisa ditulisi.
+set(WAYDROID_DESKTOP_ICON "${CMAKE_INSTALL_FULL_DATADIR}/waydroid-desktop/waydroid-desktop.svg")
+configure_file(data/waydroid-desktop.desktop.in
+               ${CMAKE_CURRENT_BINARY_DIR}/waydroid-desktop.desktop @ONLY)
+install(FILES ${CMAKE_CURRENT_BINARY_DIR}/waydroid-desktop.desktop
+        DESTINATION ${CMAKE_INSTALL_DATADIR}/applications)
+install(FILES data/waydroid-desktop.svg
+        DESTINATION ${CMAKE_INSTALL_DATADIR}/waydroid-desktop)
