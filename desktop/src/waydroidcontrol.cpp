@@ -20,6 +20,9 @@ WaydroidControl::WaydroidControl(QString socketName, QString testClient,
     , m_testClient(std::move(testClient))
     , m_stopOnExit(stopOnExit)
 {
+    QSettings settings("waydroid-desktop", "waydroid-desktop");
+    m_volume = qBound(0, settings.value("sound/volume", 100).toInt(), 150);
+    m_muted = settings.value("sound/muted", false).toBool();
 }
 
 void WaydroidControl::setStatus(const QString &s)
@@ -176,8 +179,12 @@ void WaydroidControl::shutdown()
 }
 
 // ---- Volume ----
+//
+// Android hanya membuat aliran suara saat sedang berbunyi, jadi volume
+// disimpan sendiri dan diterapkan setiap kali aliran "Waydroid" muncul.
+// Kalau volume aliran yang sudah kita atur diubah dari luar (misalnya lewat
+// Settings > Sound di Ubuntu), nilai itu yang dipakai.
 
-// Cari aliran suara dari Waydroid, sekalian baca volume dan mute-nya.
 QList<int> WaydroidControl::waydroidStreams()
 {
     QList<int> ids;
@@ -186,26 +193,53 @@ QList<int> WaydroidControl::waydroidStreams()
     if (!p.waitForFinished(3000))
         return ids;
     const QJsonArray list = QJsonDocument::fromJson(p.readAllStandardOutput()).array();
-    int vol = -1;
-    bool mute = false;
+    QHash<int, int> seen;
+    bool changed = false;
     for (const QJsonValue &v : list) {
         const QJsonObject o = v.toObject();
         if (o.value("properties").toObject().value("application.name").toString() != "Waydroid")
             continue;
-        ids << o.value("index").toInt();
+        const int id = o.value("index").toInt();
+        ids << id;
+        int vol = -1;
         const QJsonObject channels = o.value("volume").toObject();
-        if (!channels.isEmpty()) {
-            const QString pct = channels.begin()->toObject().value("value_percent").toString();
-            vol = QString(pct).remove('%').trimmed().toInt();
+        if (!channels.isEmpty())
+            vol = channels.begin()->toObject().value("value_percent").toString().remove('%').trimmed().toInt();
+        const bool mute = o.value("mute").toBool();
+        if (!m_streamVolumes.contains(id)) {
+            // Aliran baru: pasang volume kita.
+            applyVolume(id);
+            changed = true;
+        } else if (vol >= 0 && (vol != m_streamVolumes.value(id) || mute != m_muted)) {
+            // Diubah dari luar: ikuti.
+            m_volume = vol;
+            m_muted = mute;
+            saveVolume();
+            changed = true;
         }
-        mute = o.value("mute").toBool();
+        seen.insert(id, m_volume);
     }
-    if (vol != m_volume || mute != m_muted) {
-        m_volume = vol;
-        m_muted = mute;
+    if (seen.size() != m_streamVolumes.size())
+        changed = true;
+    m_streamVolumes = seen;
+    if (changed)
         emit volumeChanged();
-    }
     return ids;
+}
+
+void WaydroidControl::applyVolume(int id)
+{
+    QProcess::execute("pactl", {"set-sink-input-volume", QString::number(id),
+                                QString::number(m_volume) + "%"});
+    QProcess::execute("pactl", {"set-sink-input-mute", QString::number(id),
+                                m_muted ? "1" : "0"});
+}
+
+void WaydroidControl::saveVolume() const
+{
+    QSettings settings("waydroid-desktop", "waydroid-desktop");
+    settings.setValue("sound/volume", m_volume);
+    settings.setValue("sound/muted", m_muted);
 }
 
 void WaydroidControl::refreshVolume()
@@ -215,29 +249,28 @@ void WaydroidControl::refreshVolume()
 
 void WaydroidControl::changeVolume(int deltaPercent)
 {
-    const QList<int> ids = waydroidStreams();
-    if (ids.isEmpty()) {
-        qInfo() << "[volume] belum ada suara dari Android";
-        return;
+    m_volume = qBound(0, m_volume + deltaPercent, 150);
+    if (deltaPercent > 0)
+        m_muted = false;
+    saveVolume();
+    for (int id : waydroidStreams()) {
+        applyVolume(id);
+        m_streamVolumes.insert(id, m_volume);
     }
-    const int target = qBound(0, m_volume + deltaPercent, 150);
-    for (int id : ids) {
-        QProcess::execute("pactl", {"set-sink-input-volume", QString::number(id),
-                                    QString::number(target) + "%"});
-        if (m_muted && deltaPercent > 0)
-            QProcess::execute("pactl", {"set-sink-input-mute", QString::number(id), "0"});
-    }
-    waydroidStreams();
-    qInfo() << "[volume]" << m_volume << "% mute" << m_muted;
+    emit volumeChanged();
+    qInfo() << "[volume]" << m_volume << "% mute" << m_muted << "suara aktif" << soundActive();
 }
 
 void WaydroidControl::toggleMute()
 {
-    const QList<int> ids = waydroidStreams();
-    for (int id : ids)
-        QProcess::execute("pactl", {"set-sink-input-mute", QString::number(id), "toggle"});
-    waydroidStreams();
-    qInfo() << "[volume]" << m_volume << "% mute" << m_muted;
+    m_muted = !m_muted;
+    saveVolume();
+    for (int id : waydroidStreams()) {
+        applyVolume(id);
+        m_streamVolumes.insert(id, m_volume);
+    }
+    emit volumeChanged();
+    qInfo() << "[volume]" << m_volume << "% mute" << m_muted << "suara aktif" << soundActive();
 }
 
 // ---- Ukuran layar Android ----

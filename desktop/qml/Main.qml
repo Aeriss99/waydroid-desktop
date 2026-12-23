@@ -18,9 +18,15 @@ WaylandCompositor {
     // Mode uji (--self-test DIR): ubah ukuran jendela sendiri dan simpan foto.
     property string selfTestDir: ""
 
+    // Cek aliran suara Android secara berkala, supaya volume yang dipilih
+    // langsung dipakai begitu Android berbunyi.
     property Timer volumePoll: Timer {
-        interval: 2000; repeat: true; running: surfaces.count > 0 && comp.menuOpen
+        interval: 1500; repeat: true; running: surfaces.count > 0 && !control.frozen
         onTriggered: control.refreshVolume()
+    }
+    function volumeStep(delta) {
+        if (delta === 0) control.toggleMute(); else control.changeVolume(delta)
+        volumeOsd.show()
     }
 
     // ---- Ukuran layar Android ----
@@ -282,7 +288,7 @@ WaylandCompositor {
                     SideButton {
                         glyph: "+"
                         label: "Vol"
-                        onClicked: control.changeVolume(10)
+                        onClicked: comp.volumeStep(10)
                     }
                     Text {
                         anchors.horizontalCenter: parent.horizontalCenter
@@ -290,18 +296,18 @@ WaylandCompositor {
                         horizontalAlignment: Text.AlignHCenter
                         color: control.muted ? "#e5534b" : "#c8ccd0"
                         font.pixelSize: 13
-                        text: control.volume < 0 ? "–" : (control.muted ? "Mute" : control.volume + "%")
+                        text: control.muted ? "Mute" : control.volume + "%"
                     }
                     SideButton {
                         glyph: "−"
                         label: "Vol"
-                        onClicked: control.changeVolume(-10)
+                        onClicked: comp.volumeStep(-10)
                     }
                     SideButton {
                         glyph: control.muted ? "🔇" : "🔈"
                         label: control.muted ? "Bunyi" : "Mute"
                         glyphSize: 18
-                        onClicked: control.toggleMute()
+                        onClicked: comp.volumeStep(0)
                     }
                 }
 
@@ -337,6 +343,77 @@ WaylandCompositor {
                     MenuItem { text: "Kunci layar (tidurkan)"; onClicked: comp.lockScreen() }
                     MenuItem { text: "Restart Android"; onClicked: comp.ask("restart") }
                     MenuItem { text: "Matikan Android"; danger: true; onClicked: comp.ask("close") }
+                }
+            }
+
+            // Bar volume, muncul sebentar saat tombol volume ditekan.
+            Rectangle {
+                id: volumeOsd
+                function show() { opacity = 1; osdTimer.restart() }
+                opacity: 0
+                visible: opacity > 0
+                Behavior on opacity { NumberAnimation { duration: 180 } }
+                anchors.horizontalCenter: parent.horizontalCenter
+                anchors.top: parent.top
+                anchors.topMargin: 24
+                width: 320
+                height: osdCol.implicitHeight + 24
+                radius: 14
+                color: "#e6202124"
+                Timer { id: osdTimer; interval: 1600; onTriggered: volumeOsd.opacity = 0 }
+
+                Column {
+                    id: osdCol
+                    anchors.centerIn: parent
+                    width: parent.width - 32
+                    spacing: 8
+                    Row {
+                        width: parent.width
+                        spacing: 12
+                        Text {
+                            id: osdIcon
+                            text: control.muted ? "🔇" : "🔊"
+                            color: "white"
+                            font.pixelSize: 20
+                            anchors.verticalCenter: parent.verticalCenter
+                        }
+                        // Bar: 0-100% putih, 100-150% (lebih keras dari normal) oranye.
+                        Rectangle {
+                            id: osdTrack
+                            width: parent.width - osdIcon.width - osdPct.width - 24
+                            height: 8
+                            radius: 4
+                            color: "#4a4b4f"
+                            anchors.verticalCenter: parent.verticalCenter
+                            Rectangle {
+                                height: parent.height
+                                radius: 4
+                                width: parent.width * Math.min(control.volume, 150) / 150
+                                color: control.muted ? "#80868b" : (control.volume > 100 ? "#f9ab00" : "white")
+                                Behavior on width { NumberAnimation { duration: 120 } }
+                            }
+                            // Tanda 100%.
+                            Rectangle { x: parent.width * 100 / 150 - 1; width: 2; height: 14; y: -3; color: "#9aa0a6" }
+                        }
+                        Text {
+                            id: osdPct
+                            width: 52
+                            horizontalAlignment: Text.AlignRight
+                            text: control.muted ? "Mute" : control.volume + "%"
+                            color: "white"
+                            font.pixelSize: 16
+                            anchors.verticalCenter: parent.verticalCenter
+                        }
+                    }
+                    Text {
+                        visible: !control.soundActive
+                        width: parent.width
+                        wrapMode: Text.WordWrap
+                        horizontalAlignment: Text.AlignHCenter
+                        text: "Android sedang tidak berbunyi. Volume ini dipakai begitu ada suara."
+                        color: "#9aa0a6"
+                        font.pixelSize: 12
+                    }
                 }
             }
 
@@ -519,6 +596,8 @@ WaylandCompositor {
     readonly property var selfTestSteps: [
         { name: "01-normal",          act: function() {} },
         { name: "02-menu-terbuka",    act: function() { comp.showMenu(); hideTimer.stop() } },
+        { name: "02b-volume-turun",   act: function() { comp.volumeStep(-10); comp.volumeStep(-10) }, wait: 800 },
+        { name: "02c-volume-naik",    act: function() { comp.volumeStep(10); comp.volumeStep(10) }, wait: 800 },
         { name: "03-menu-power",      act: function() { powerMenu.visible = true } },
         { name: "04-menu-sembunyi",   act: function() { powerMenu.visible = false; comp.menuOpen = false } },
         { name: "05-kunci-layar",     act: function() { comp.lockScreen() } },

@@ -2,6 +2,7 @@
 
 #include <QObject>
 #include <QProcess>
+#include <QHash>
 #include <QSize>
 #include <QString>
 
@@ -13,10 +14,12 @@ class WaydroidControl : public QObject
     Q_PROPERTY(QString status READ status NOTIFY statusChanged)
     Q_PROPERTY(bool busy READ busy NOTIFY busyChanged)
     Q_PROPERTY(bool testMode READ testMode CONSTANT)
-    // Volume suara Android (aliran "Waydroid" di PulseAudio/PipeWire), 0-150.
-    // -1 = belum ada suara dari Android.
+    // Volume suara Android, 0-150 (disimpan, diterapkan ke aliran "Waydroid"
+    // di PulseAudio/PipeWire setiap kali Android berbunyi).
     Q_PROPERTY(int volume READ volume NOTIFY volumeChanged)
     Q_PROPERTY(bool muted READ muted NOTIFY volumeChanged)
+    // Apakah Android sedang mengeluarkan suara (aliran suaranya ada).
+    Q_PROPERTY(bool soundActive READ soundActive NOTIFY volumeChanged)
     // Android sedang "tidur" (container dibekukan lewat tombol Kunci layar).
     Q_PROPERTY(bool frozen READ frozen NOTIFY frozenChanged)
 
@@ -29,6 +32,7 @@ public:
     bool testMode() const { return !m_testClient.isEmpty(); }
     int volume() const { return m_volume; }
     bool muted() const { return m_muted; }
+    bool soundActive() const { return !m_streamVolumes.isEmpty(); }
     bool frozen() const { return m_frozen; }
 
     // Kunci layar: bekukan / cairkan container Android lewat D-Bus Waydroid
@@ -80,8 +84,12 @@ private:
     bool m_stopOnExit;
     QString m_status;
     bool m_busy = false;
-    int m_volume = -1;
+    int m_volume = 100;
     bool m_muted = false;
+    // Aliran suara Waydroid yang sudah diatur: id -> volume yang terakhir kita pasang.
+    QHash<int, int> m_streamVolumes;
+    void saveVolume() const;
+    void applyVolume(int id);
     bool m_shuttingDown = false;
     bool m_restarting = false;
     bool m_frozen = false;
