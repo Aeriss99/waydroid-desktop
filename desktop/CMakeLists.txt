@@ -11,6 +11,8 @@ qt_add_executable(waydroid-desktop
     src/main.cpp
     src/waydroidcontrol.cpp
     src/waydroidcontrol.h
+    src/shortcuts.cpp
+    src/shortcuts.h
 )
 
 qt_add_resources(waydroid-desktop "qml"
@@ -29,6 +31,7 @@ install(TARGETS waydroid-desktop RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
 # Shortcut di "Show Apps" Ubuntu. Exec memakai path lengkap, supaya tetap jalan
 # walaupun ~/.local/bin belum ada di PATH.
 set(WAYDROID_DESKTOP_EXEC "${CMAKE_INSTALL_FULL_BINDIR}/waydroid-desktop")
+target_compile_definitions(waydroid-desktop PRIVATE WAYDROID_DESKTOP_EXEC="${WAYDROID_DESKTOP_EXEC}")
 # Ikon memakai path lengkap juga: folder icons/hicolor milik pengguna kadang
 # dimiliki root (bekas perintah sudo), jadi tidak bisa ditulisi.
 set(WAYDROID_DESKTOP_ICON "${CMAKE_INSTALL_FULL_DATADIR}/waydroid-desktop/waydroid-desktop.svg")

@@ -76,6 +76,14 @@ WaylandCompositor {
             closeConfirmed = true
             closeNow()
         } else if (action === "restart") {
+            // Pakai ukuran tersimpan terbaru (mis. area maximize yang berubah).
+            var saved = control.savedAndroidSize()
+            if (saved.width >= 100 && saved.height >= 100
+                    && (saved.width !== androidWidth || saved.height !== androidHeight)) {
+                androidWidth = saved.width
+                androidHeight = saved.height
+                control.setOutputMode(output, androidWidth, androidHeight)
+            }
             control.restart()
         }
     }
@@ -107,6 +115,61 @@ WaylandCompositor {
 
     ListModel { id: surfaces }
 
+    // ---- Jendela mengikuti perbandingan sisi Android ----
+    // Resolusi Android tetap, jadi kalau jendela ditarik ke bentuk lain akan ada
+    // area hitam. Setelah pengguna selesai menarik tepi jendela, ukurannya
+    // dirapikan supaya perbandingan sisinya sama (seperti pemutar video).
+    readonly property real aspect: androidHeight > 0 ? androidWidth / androidHeight : 0
+    property int lastW: 0
+    property int lastH: 0
+    function windowResized() {
+        if (win.visibility === Window.Maximized && androidWidth > 0)
+            maximizedCheck.restart()
+        if (aspect <= 0 || win.visibility !== Window.Windowed
+                || measureTimer.running || restoreTimer.running) {
+            lastW = win.width
+            lastH = win.height
+            return
+        }
+        snapTimer.restart()
+    }
+    // Area maximize bisa berubah (dock/panel diubah). Kalau beda dari ukuran
+    // Android, simpan ukuran baru supaya Android memakainya saat nyala berikutnya.
+    property Timer maximizedCheck: Timer {
+        interval: 800
+        onTriggered: {
+            if (win.visibility !== Window.Maximized)
+                return
+            var w = Math.round(screen.width), h = Math.round(screen.height)
+            if (Math.abs(w - comp.androidWidth) > 2 || Math.abs(h - comp.androidHeight) > 2) {
+                console.log("[android] area maximize berubah jadi", w + "x" + h,
+                            "- dipakai saat Android dinyalakan berikutnya")
+                control.saveAndroidSize(w, h)
+            }
+        }
+    }
+    property Timer snapTimer: Timer {
+        interval: 350
+        onTriggered: {
+            var w = win.width, h = win.height
+            var dw = Math.abs(w - comp.lastW), dh = Math.abs(h - comp.lastH)
+            // Pertahankan sisi yang paling banyak diubah pengguna.
+            if (dw >= dh * comp.aspect)
+                h = Math.round(w / comp.aspect)
+            else
+                w = Math.round(h * comp.aspect)
+            if (h < win.minimumHeight) { h = win.minimumHeight; w = Math.round(h * comp.aspect) }
+            if (w < win.minimumWidth) { w = win.minimumWidth; h = Math.round(w / comp.aspect) }
+            comp.lastW = w
+            comp.lastH = h
+            if (Math.abs(w - win.width) > 1 || Math.abs(h - win.height) > 1) {
+                console.log("[jendela] rapikan", win.width + "x" + win.height, "->", w + "x" + h)
+                win.width = w
+                win.height = h
+            }
+        }
+    }
+
     WaylandOutput {
         id: output
         sizeFollowsWindow: true
@@ -120,6 +183,8 @@ WaylandCompositor {
             visible: true
             title: "Waydroid Desktop"
             color: "black"
+            onWidthChanged: comp.windowResized()
+            onHeightChanged: comp.windowResized()
 
             onClosing: (close) => {
                 close.accepted = false
@@ -150,7 +215,7 @@ WaylandCompositor {
                         x: Math.round((screen.width - width * fit) / 2)
                         y: Math.round((screen.height - height * fit) / 2)
                         onSurfaceDestroyed: surfaces.remove(index)
-                        Component.onCompleted: { takeFocus(); comp.androidItem = this }
+                        Component.onCompleted: { takeFocus(); comp.androidItem = this; control.androidShown() }
                         onWidthChanged: console.log("[android] ukuran layar Android:", width, "x", height)
                     }
                 }
@@ -459,7 +524,11 @@ WaylandCompositor {
         { name: "05-kunci-layar",     act: function() { comp.lockScreen() } },
         { name: "06-bangun",          act: function() { control.unfreeze() } },
         { name: "07-maximized",       act: function() { win.showMaximized() } },
-        { name: "08-restart",         act: function() { control.restart() }, wait: 45000 },
+        { name: "07b-normal",         act: function() { win.showNormal() } },
+        { name: "07c-tarik-900x700",  act: function() { win.width = 900; win.height = 700 } },
+        { name: "07d-tarik-tinggi",   act: function() { win.height = 300 } },
+        { name: "08-restart",         act: function() { comp.doAction("restart") }, wait: 45000 },
+        { name: "08b-maximized",      act: function() { win.showMaximized() } },
         { name: "09-minimized",       act: function() { win.showMinimized() }, noGrab: true }
     ]
     function selfTestLog(name) {

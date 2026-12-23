@@ -1,9 +1,11 @@
 #include "waydroidcontrol.h"
+#include "shortcuts.h"
 
 #include <QCoreApplication>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QFileInfo>
 #include <QSettings>
 #include <QtWaylandCompositor/QWaylandOutput>
 #include <QtWaylandCompositor/QWaylandOutputMode>
@@ -70,7 +72,20 @@ void WaydroidControl::launchClient(const QString &program, const QStringList &ar
 {
     m_client = new QProcess(this);
     m_client->setProcessEnvironment(clientEnvironment());
-    m_client->setProcessChannelMode(QProcess::ForwardedChannels);
+    // Baca keluaran Waydroid sendiri (tetap diteruskan ke terminal), supaya
+    // tahu kapan Android benar-benar siap.
+    m_client->setProcessChannelMode(QProcess::MergedChannels);
+    connect(m_client, &QProcess::readyReadStandardOutput, this, [this] {
+        QProcess *c = m_client;
+        if (!c)
+            return;
+        while (c->canReadLine()) {
+            const QString line = QString::fromUtf8(c->readLine()).trimmed();
+            qInfo().noquote() << line;
+            if (line.contains("is ready"))
+                onAndroidReady();
+        }
+    });
 
     connect(m_client, &QProcess::errorOccurred, this, [this, program](QProcess::ProcessError) {
         setStatus(QStringLiteral("Gagal menjalankan %1: %2").arg(program, m_client->errorString()));
@@ -320,4 +335,49 @@ void WaydroidControl::unfreeze()
     m_frozen = false;
     emit frozenChanged();
     qInfo() << "[kunci] Android dibangunkan";
+}
+
+// ---- Membuka aplikasi Android & ikon ----
+
+void WaydroidControl::androidShown()
+{
+}
+
+void WaydroidControl::onAndroidReady()
+{
+    if (testMode())
+        return;
+    // Waydroid masih merapikan layar utama sesaat setelah "ready".
+    if (!m_pendingApp.isEmpty()) {
+        const QString pkg = m_pendingApp;
+        m_pendingApp.clear();
+        QTimer::singleShot(3000, this, [this, pkg] { launchApp(pkg, 1); });
+    }
+    QTimer::singleShot(5000, this, &WaydroidControl::syncShortcuts);
+}
+
+void WaydroidControl::launchApp(const QString &package, int attempt)
+{
+    auto *p = new QProcess(this);
+    p->setProcessEnvironment(clientEnvironment());
+    p->setProcessChannelMode(QProcess::ForwardedChannels);
+    connect(p, &QProcess::finished, this, [this, p, package, attempt](int code) {
+        p->deleteLater();
+        if (code != 0 && attempt < 3)
+            QTimer::singleShot(4000, this, [this, package, attempt] { launchApp(package, attempt + 1); });
+    });
+    qInfo().noquote() << "[app] buka" << package;
+    p->start("waydroid", {"app", "launch", package});
+}
+
+void WaydroidControl::syncShortcuts()
+{
+    if (testMode())
+        return;
+    // Pakai path terpasang (~/.local/bin) supaya ikon tetap benar walaupun
+    // aplikasi sedang dijalankan dari folder build.
+    QString exe = QStringLiteral(WAYDROID_DESKTOP_EXEC);
+    if (!QFileInfo(exe).isExecutable())
+        exe = QCoreApplication::applicationFilePath();
+    Shortcuts::sync(exe);
 }

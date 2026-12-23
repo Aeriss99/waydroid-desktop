@@ -47,6 +47,13 @@ public:
     Q_INVOKABLE QSize savedAndroidSize() const;
     // Matikan lalu nyalakan lagi Android tanpa menutup jendela.
     Q_INVOKABLE void restart();
+
+    // Aplikasi Android yang dibuka setelah Android siap (--app <paket>).
+    void setPendingApp(const QString &package) { m_pendingApp = package; }
+    // Dipanggil QML saat layar Android pertama kali muncul.
+    Q_INVOKABLE void androidShown();
+    // Perbarui ikon di Show Apps (lihat shortcuts.h).
+    Q_INVOKABLE void syncShortcuts();
     Q_INVOKABLE void saveAndroidSize(int width, int height);
 
     // Dipanggil dari QML setelah socket Wayland siap.
@@ -78,6 +85,9 @@ private:
     bool m_shuttingDown = false;
     bool m_restarting = false;
     bool m_frozen = false;
+    QString m_pendingApp;
+    void launchApp(const QString &package, int attempt);
+    void onAndroidReady();
     bool containerCall(const QString &method);
     QProcess *m_client = nullptr;
 };

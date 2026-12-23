@@ -11,6 +11,11 @@
 #include <sys/socket.h>
 #include <unistd.h>
 
+#include <QProcess>
+#include <fcntl.h>
+#include <sys/file.h>
+
+#include "shortcuts.h"
 #include "waydroidcontrol.h"
 
 // SIGTERM/SIGINT (logout, Ctrl+C) dialihkan ke jalur tutup yang sama dengan
@@ -20,6 +25,19 @@ static void onSignal(int)
 {
     char c = 1;
     (void)!::write(s_signalFd[0], &c, 1);
+}
+
+// Apakah socket Wayland ini sedang dipakai Waydroid Desktop lain?
+// (libwayland mengunci <socket>.lock dengan flock selama compositor hidup.)
+static bool socketInUse(const QString &socketName)
+{
+    const QByteArray lock = qgetenv("XDG_RUNTIME_DIR") + '/' + socketName.toUtf8() + ".lock";
+    const int fd = ::open(lock.constData(), O_RDONLY | O_CLOEXEC);
+    if (fd < 0)
+        return false;
+    const bool busy = ::flock(fd, LOCK_EX | LOCK_NB) != 0;
+    ::close(fd);   // melepas kunci kita (kalau tadi berhasil dikunci)
+    return busy;
 }
 
 int main(int argc, char *argv[])
@@ -57,12 +75,42 @@ int main(int argc, char *argv[])
         "folder");
     QCommandLineOption resetSizeOpt("reset-size",
         "Ukur ulang ukuran layar Android (misalnya setelah ganti monitor).");
+    QCommandLineOption appOpt("app",
+        "Buka aplikasi Android ini (nama paket, mis. com.neopawstudio.warunglife) di dalam jendela.",
+        "paket");
+    QCommandLineOption restoreOpt("restore-shortcuts",
+        "Kembalikan semua ikon Waydroid di Show Apps seperti semula, lalu keluar.");
     QCommandLineOption noStopOpt("no-stop", "Jangan jalankan 'waydroid session stop' saat ditutup.");
-    parser.addOptions({widthOpt, heightOpt, socketOpt, testOpt, selfTestOpt, resetSizeOpt, noStopOpt});
+    parser.addOptions({widthOpt, heightOpt, socketOpt, testOpt, selfTestOpt, resetSizeOpt, appOpt, restoreOpt, noStopOpt});
     parser.process(app);
 
+    if (parser.isSet(restoreOpt)) {
+        Shortcuts::restore();
+        return 0;
+    }
+
     const QString socketName = parser.value(socketOpt);
+
+    // Sudah ada jendela Waydroid Desktop: jangan buka jendela kedua (socket-nya
+    // sama). Kalau diminta membuka aplikasi, buka di Android yang sudah jalan.
+    if (socketInUse(socketName)) {
+        if (parser.isSet(appOpt)) {
+            QProcess p;
+            QProcessEnvironment env = QProcessEnvironment::systemEnvironment();
+            env.insert("WAYLAND_DISPLAY", socketName);
+            p.setProcessEnvironment(env);
+            p.setProcessChannelMode(QProcess::ForwardedChannels);
+            p.start("waydroid", {"app", "launch", parser.value(appOpt)});
+            p.waitForFinished(30000);
+        } else {
+            qInfo("Waydroid Desktop sudah terbuka. Klik ikonnya di dock untuk menampilkannya.");
+        }
+        return 0;
+    }
+
     WaydroidControl control(socketName, parser.value(testOpt), !parser.isSet(noStopOpt));
+    control.setPendingApp(parser.value(appOpt));
+    control.syncShortcuts();
 
     QQmlApplicationEngine engine;
     engine.rootContext()->setContextProperty("control", &control);

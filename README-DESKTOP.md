@@ -70,13 +70,21 @@ Uji tanpa Waydroid (Kalkulator GNOME tampil di dalam jendela):
 
 Pilihan lain: `--width 1600 --height 900` (atur resolusi Android sendiri), `--reset-size` (ukur ulang, misalnya setelah ganti monitor), `--no-stop` (tidak mematikan sesi saat jendela ditutup), `--self-test FOLDER` (uji otomatis resize, maximize, minimize dan simpan foto), `--help`.
 
-**Layar penuh.** Saat pertama kali dibuka, jendela di-maximize sebentar untuk mengukur luas layar, lalu Android dinyalakan dengan resolusi persis seukuran itu (disimpan di `~/.config/waydroid-desktop/`). Jadi saat di-maximize, Android penuh tanpa garis hitam, dan jendela biasa memakai perbandingan sisi yang sama. Waydroid hanya membaca ukuran layar saat Android menyala, jadi kalau jendela ditarik ke bentuk lain, gambar diskalakan dan sisanya diisi hitam.
+**Layar penuh.** Saat pertama kali dibuka, jendela di-maximize sebentar untuk mengukur luas layar, lalu Android dinyalakan dengan resolusi persis seukuran itu (disimpan di `~/.config/waydroid-desktop/`). Jadi saat di-maximize, Android penuh tanpa garis hitam. Waydroid hanya membaca ukuran layar saat Android menyala, jadi setelah Anda selesai menarik tepi jendela, ukurannya otomatis dirapikan ke perbandingan sisi yang sama dengan Android (seperti pemutar video), supaya tidak ada area hitam.
 
 **Menu samping melayang** (kanan): tersembunyi otomatis supaya layar Android tetap penuh. Arahkan mouse ke tepi kanan jendela (atau klik garis tipis di tepi kanan) untuk memunculkannya; menu hilang sendiri setelah mouse keluar, atau klik **» Sembunyi**.
 - **⏻ Power**: *Kunci layar* (Android ditidurkan/dibekukan, klik untuk membangunkan), *Restart Android*, *Matikan Android*.
 - **＋ Vol** / **－ Vol** (10% sekali klik) dan **Mute**: hanya suara dari Android, lewat `pactl`, tanpa sudo.
 
-Selalu buka lewat ikon **Waydroid Desktop**. Ikon aplikasi Android yang dibuat Waydroid (misalnya ikon game di Show Apps) membuka aplikasi di luar jendela ini.
+**Ikon di Show Apps.** Aplikasi ini merapikan ikon otomatis (tanpa sudo, file Waydroid di `/usr/share` tidak diubah):
+- Ikon **Waydroid** resmi disembunyikan, karena membuka Android di luar jendela ini.
+- Ikon aplikasi Android yang dibuat Waydroid (misalnya game) diganti dengan ikon yang membuka aplikasi itu **di dalam** Waydroid Desktop (`waydroid-desktop --app <paket>`). Kalau Waydroid Desktop sudah terbuka, aplikasinya dibuka di jendela yang sama.
+
+Untuk mengembalikan semua ikon seperti semula:
+
+```bash
+~/.local/bin/waydroid-desktop --restore-shortcuts
+```
 
 ### Catatan
 
@@ -153,13 +161,21 @@ Test without Waydroid (GNOME Calculator appears inside the window):
 
 Other options: `--width 1600 --height 900` (set the Android resolution yourself), `--reset-size` (measure again, e.g. after changing monitors), `--no-stop` (keep the session running when the window closes), `--self-test FOLDER` (automatic resize, maximize and minimize test that saves screenshots), `--help`.
 
-**Full screen.** On first launch the window maximizes briefly to measure the screen, then Android starts at exactly that resolution (saved in `~/.config/waydroid-desktop/`). Maximized, Android fills the window with no black bars, and the normal window uses the same aspect ratio. Waydroid reads the screen size only when Android boots, so if you drag the window to another shape the image is scaled and the rest is filled with black.
+**Full screen.** On first launch the window maximizes briefly to measure the screen, then Android starts at exactly that resolution (saved in `~/.config/waydroid-desktop/`). Maximized, Android fills the window with no black bars. Waydroid reads the screen size only when Android boots, so after you finish dragging a window edge, the window snaps to Android's aspect ratio (like a video player) so no black area remains.
 
 **Floating side menu** (right): hidden automatically so the Android screen stays full. Move the mouse to the right edge of the window (or click the thin line there) to show it; it hides again when the mouse leaves, or click **» Sembunyi**.
 - **⏻ Power**: *Kunci layar* (lock: Android is put to sleep/frozen, click to wake), *Restart Android*, *Matikan Android* (shut down).
 - **＋ Vol** / **－ Vol** (10% per click) and **Mute**: Android's sound only, through `pactl`, without sudo.
 
-Always start from the **Waydroid Desktop** icon. Android app icons created by Waydroid (for example a game icon in Show Apps) open the app outside this window.
+**Show Apps icons.** The app tidies icons automatically (no sudo, Waydroid's files in `/usr/share` are untouched):
+- The official **Waydroid** icon is hidden, because it opens Android outside this window.
+- Android app icons created by Waydroid (for example a game) are replaced with icons that open the app **inside** Waydroid Desktop (`waydroid-desktop --app <package>`). If Waydroid Desktop is already open, the app opens in the same window.
+
+To put every icon back the way it was:
+
+```bash
+~/.local/bin/waydroid-desktop --restore-shortcuts
+```
 
 ### Notes
 
