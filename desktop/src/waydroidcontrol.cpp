@@ -1,6 +1,12 @@
 #include "waydroidcontrol.h"
 
 #include <QCoreApplication>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QSettings>
+#include <QtWaylandCompositor/QWaylandOutput>
+#include <QtWaylandCompositor/QWaylandOutputMode>
 #include <QStandardPaths>
 #include <QTimer>
 #include <QDebug>
@@ -151,4 +157,95 @@ void WaydroidControl::shutdown()
     // Batas waktu supaya jendela tidak menggantung selamanya.
     QTimer::singleShot(20000, this, finish);
     stop->start("waydroid", {"session", "stop"});
+}
+
+// ---- Volume ----
+
+// Cari aliran suara dari Waydroid, sekalian baca volume dan mute-nya.
+QList<int> WaydroidControl::waydroidStreams()
+{
+    QList<int> ids;
+    QProcess p;
+    p.start("pactl", {"-f", "json", "list", "sink-inputs"});
+    if (!p.waitForFinished(3000))
+        return ids;
+    const QJsonArray list = QJsonDocument::fromJson(p.readAllStandardOutput()).array();
+    int vol = -1;
+    bool mute = false;
+    for (const QJsonValue &v : list) {
+        const QJsonObject o = v.toObject();
+        if (o.value("properties").toObject().value("application.name").toString() != "Waydroid")
+            continue;
+        ids << o.value("index").toInt();
+        const QJsonObject channels = o.value("volume").toObject();
+        if (!channels.isEmpty()) {
+            const QString pct = channels.begin()->toObject().value("value_percent").toString();
+            vol = QString(pct).remove('%').trimmed().toInt();
+        }
+        mute = o.value("mute").toBool();
+    }
+    if (vol != m_volume || mute != m_muted) {
+        m_volume = vol;
+        m_muted = mute;
+        emit volumeChanged();
+    }
+    return ids;
+}
+
+void WaydroidControl::refreshVolume()
+{
+    waydroidStreams();
+}
+
+void WaydroidControl::changeVolume(int deltaPercent)
+{
+    const QList<int> ids = waydroidStreams();
+    if (ids.isEmpty()) {
+        qInfo() << "[volume] belum ada suara dari Android";
+        return;
+    }
+    const int target = qBound(0, m_volume + deltaPercent, 150);
+    for (int id : ids) {
+        QProcess::execute("pactl", {"set-sink-input-volume", QString::number(id),
+                                    QString::number(target) + "%"});
+        if (m_muted && deltaPercent > 0)
+            QProcess::execute("pactl", {"set-sink-input-mute", QString::number(id), "0"});
+    }
+    waydroidStreams();
+    qInfo() << "[volume]" << m_volume << "% mute" << m_muted;
+}
+
+void WaydroidControl::toggleMute()
+{
+    const QList<int> ids = waydroidStreams();
+    for (int id : ids)
+        QProcess::execute("pactl", {"set-sink-input-mute", QString::number(id), "toggle"});
+    waydroidStreams();
+    qInfo() << "[volume]" << m_volume << "% mute" << m_muted;
+}
+
+// ---- Ukuran layar Android ----
+
+void WaydroidControl::setOutputMode(QObject *obj, int width, int height)
+{
+    auto *output = qobject_cast<QWaylandOutput *>(obj);
+    if (!output || width < 100 || height < 100)
+        return;
+    output->setSizeFollowsWindow(false);
+    const QWaylandOutputMode mode(QSize(width, height), 60000);
+    output->addMode(mode, true);
+    output->setCurrentMode(mode);
+    qInfo().noquote() << "[android] ukuran layar Android diatur ke" << width << "x" << height;
+}
+
+QSize WaydroidControl::savedAndroidSize() const
+{
+    QSettings settings("waydroid-desktop", "waydroid-desktop");
+    return settings.value("android/size").toSize();
+}
+
+void WaydroidControl::saveAndroidSize(int width, int height)
+{
+    QSettings settings("waydroid-desktop", "waydroid-desktop");
+    settings.setValue("android/size", QSize(width, height));
 }

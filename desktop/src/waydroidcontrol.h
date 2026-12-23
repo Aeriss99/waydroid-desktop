@@ -2,6 +2,7 @@
 
 #include <QObject>
 #include <QProcess>
+#include <QSize>
 #include <QString>
 
 // Menjalankan Waydroid (atau program uji lain) yang terhubung ke socket
@@ -12,6 +13,10 @@ class WaydroidControl : public QObject
     Q_PROPERTY(QString status READ status NOTIFY statusChanged)
     Q_PROPERTY(bool busy READ busy NOTIFY busyChanged)
     Q_PROPERTY(bool testMode READ testMode CONSTANT)
+    // Volume suara Android (aliran "Waydroid" di PulseAudio/PipeWire), 0-150.
+    // -1 = belum ada suara dari Android.
+    Q_PROPERTY(int volume READ volume NOTIFY volumeChanged)
+    Q_PROPERTY(bool muted READ muted NOTIFY volumeChanged)
 
 public:
     WaydroidControl(QString socketName, QString testClient, bool stopOnExit,
@@ -20,6 +25,19 @@ public:
     QString status() const { return m_status; }
     bool busy() const { return m_busy; }
     bool testMode() const { return !m_testClient.isEmpty(); }
+    int volume() const { return m_volume; }
+    bool muted() const { return m_muted; }
+
+    // Atur volume tanpa root: lewat pactl ke aliran suara Waydroid.
+    Q_INVOKABLE void changeVolume(int deltaPercent);
+    Q_INVOKABLE void toggleMute();
+    Q_INVOKABLE void refreshVolume();
+
+    // Ukuran layar Android = ukuran "monitor" (wl_output) yang dilaporkan ke
+    // Waydroid. Waydroid hanya membacanya sekali saat Android menyala.
+    Q_INVOKABLE void setOutputMode(QObject *output, int width, int height);
+    Q_INVOKABLE QSize savedAndroidSize() const;
+    Q_INVOKABLE void saveAndroidSize(int width, int height);
 
     // Dipanggil dari QML setelah socket Wayland siap.
     Q_INVOKABLE void start();
@@ -29,6 +47,7 @@ public:
 signals:
     void statusChanged();
     void busyChanged();
+    void volumeChanged();
 
 private:
     void setStatus(const QString &s);
@@ -36,12 +55,15 @@ private:
     QProcessEnvironment clientEnvironment() const;
     bool waydroidSessionRunning(QString *output) const;
     void launchClient(const QString &program, const QStringList &args);
+    QList<int> waydroidStreams();
 
     QString m_socketName;
     QString m_testClient;
     bool m_stopOnExit;
     QString m_status;
     bool m_busy = false;
+    int m_volume = -1;
+    bool m_muted = false;
     bool m_shuttingDown = false;
     QProcess *m_client = nullptr;
 };

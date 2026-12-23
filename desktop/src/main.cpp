@@ -55,8 +55,10 @@ int main(int argc, char *argv[])
     QCommandLineOption selfTestOpt("self-test",
         "Uji otomatis: ubah ukuran, maximize, minimize, simpan foto ke folder ini, lalu tutup.",
         "folder");
+    QCommandLineOption resetSizeOpt("reset-size",
+        "Ukur ulang ukuran layar Android (misalnya setelah ganti monitor).");
     QCommandLineOption noStopOpt("no-stop", "Jangan jalankan 'waydroid session stop' saat ditutup.");
-    parser.addOptions({widthOpt, heightOpt, socketOpt, testOpt, selfTestOpt, noStopOpt});
+    parser.addOptions({widthOpt, heightOpt, socketOpt, testOpt, selfTestOpt, resetSizeOpt, noStopOpt});
     parser.process(app);
 
     const QString socketName = parser.value(socketOpt);
@@ -68,6 +70,12 @@ int main(int argc, char *argv[])
         {"socketName", socketName},
         {"screenWidth", parser.value(widthOpt).toInt()},
         {"screenHeight", parser.value(heightOpt).toInt()},
+        // Ukuran Android: dari --width/--height, atau yang tersimpan, atau
+        // diukur dari jendela yang di-maximize (0 = ukur).
+        {"androidWidth", parser.isSet(widthOpt) || parser.isSet(heightOpt) ? parser.value(widthOpt).toInt()
+                         : parser.isSet(resetSizeOpt) ? 0 : control.savedAndroidSize().width()},
+        {"androidHeight", parser.isSet(widthOpt) || parser.isSet(heightOpt) ? parser.value(heightOpt).toInt()
+                         : parser.isSet(resetSizeOpt) ? 0 : control.savedAndroidSize().height()},
         {"selfTestDir", parser.value(selfTestOpt)},
     });
     QObject::connect(&engine, &QQmlApplicationEngine::objectCreationFailed, &app,

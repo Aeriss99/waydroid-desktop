@@ -68,16 +68,18 @@ Uji tanpa Waydroid (Kalkulator GNOME tampil di dalam jendela):
 ~/.local/bin/waydroid-desktop --test-client gnome-calculator
 ```
 
-Pilihan lain: `--width 1600 --height 900`, `--no-stop` (tidak mematikan sesi saat jendela ditutup), `--self-test FOLDER` (uji otomatis resize, maximize, minimize dan simpan foto), `--help`.
+Pilihan lain: `--width 1600 --height 900` (atur resolusi Android sendiri), `--reset-size` (ukur ulang, misalnya setelah ganti monitor), `--no-stop` (tidak mematikan sesi saat jendela ditutup), `--self-test FOLDER` (uji otomatis resize, maximize, minimize dan simpan foto), `--help`.
 
-Ukuran jendela bebas diubah atau di-maximize. Layar Android tetap 1280x720 di dalamnya dan ikut membesar atau mengecil dengan perbandingan sisi yang sama (ada garis hitam di sisi yang tersisa).
+**Layar penuh.** Saat pertama kali dibuka, jendela di-maximize sebentar untuk mengukur luas layar, lalu Android dinyalakan dengan resolusi persis seukuran itu (disimpan di `~/.config/waydroid-desktop/`). Jadi saat di-maximize, Android penuh tanpa garis hitam, dan jendela biasa memakai perbandingan sisi yang sama. Waydroid hanya membaca ukuran layar saat Android menyala, jadi kalau jendela ditarik ke bentuk lain, gambar diskalakan dan sisanya diisi hitam.
+
+**Menu samping** (kanan): **＋ Vol** / **－ Vol** (10% sekali klik) dan **Mute**. Yang diatur hanya suara dari Android, lewat `pactl`, tanpa sudo.
 
 ### Catatan
 
 - Kalau sesi Waydroid sudah berjalan sebelum aplikasi ini dibuka, aplikasi **tidak** menghentikannya, supaya progres game aman. Simpan progres game, jalankan `waydroid session stop`, lalu buka aplikasi ini lagi.
 - Tombol X meminta konfirmasi dulu, lalu menjalankan `waydroid session stop`.
 - Buka satu jendela saja. Jendela kedua dengan nama socket yang sama akan langsung tertutup.
-- Status: prototipe tahap 1 (jendela, tombol minimize dan X, mouse dan keyboard). Menu samping (Home, Back, screenshot, volume, install APK) menyusul.
+- Status: prototipe tahap 1 (jendela, tombol minimize dan X, mouse dan keyboard). Menu samping: volume dan mute sudah ada; Home, Back, screenshot, dan install APK menyusul.
 
 ---
 
@@ -145,16 +147,18 @@ Test without Waydroid (GNOME Calculator appears inside the window):
 ~/.local/bin/waydroid-desktop --test-client gnome-calculator
 ```
 
-Other options: `--width 1600 --height 900`, `--no-stop` (keep the session running when the window closes), `--self-test FOLDER` (automatic resize, maximize and minimize test that saves screenshots), `--help`.
+Other options: `--width 1600 --height 900` (set the Android resolution yourself), `--reset-size` (measure again, e.g. after changing monitors), `--no-stop` (keep the session running when the window closes), `--self-test FOLDER` (automatic resize, maximize and minimize test that saves screenshots), `--help`.
 
-You can resize or maximize the window freely. The Android screen stays 1280x720 inside it and scales up or down with the same aspect ratio (black bars fill the rest).
+**Full screen.** On first launch the window maximizes briefly to measure the screen, then Android starts at exactly that resolution (saved in `~/.config/waydroid-desktop/`). Maximized, Android fills the window with no black bars, and the normal window uses the same aspect ratio. Waydroid reads the screen size only when Android boots, so if you drag the window to another shape the image is scaled and the rest is filled with black.
+
+**Side menu** (right): **＋ Vol** / **－ Vol** (10% per click) and **Mute**. It changes only Android's sound, through `pactl`, without sudo.
 
 ### Notes
 
 - If a Waydroid session is already running when the app starts, the app does **not** stop it, so game progress stays safe. Save your game, run `waydroid session stop`, then open the app again.
 - The close button asks for confirmation first, then runs `waydroid session stop`.
 - Open only one window. A second window with the same socket name closes right away.
-- Status: stage 1 prototype (window, minimize and close buttons, mouse and keyboard). A side menu (Home, Back, screenshot, volume, install APK) comes later.
+- Status: stage 1 prototype (window, minimize and close buttons, mouse and keyboard). Side menu: volume and mute are done; Home, Back, screenshot and install APK come later.
 
 ## Lisensi / License
 

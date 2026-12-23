@@ -11,11 +11,50 @@ WaylandCompositor {
     property int screenWidth: 1280
     property int screenHeight: 720
     property bool closeConfirmed: false
+    property int sidebarWidth: 60
+    property var androidToplevel: null
+
+    property Timer volumePoll: Timer {
+        interval: 2000; repeat: true; running: surfaces.count > 0
+        onTriggered: control.refreshVolume()
+    }
     // Mode uji (--self-test DIR): ubah ukuran jendela sendiri dan simpan foto.
     property string selfTestDir: ""
     property var androidItem: null
 
-    function startClient() { control.start() }
+    property int androidWidth: 0
+    property int androidHeight: 0
+
+    // Langkah awal: tentukan ukuran layar Android, baru nyalakan Android.
+    function startClient() {
+        if (androidWidth >= 100 && androidHeight >= 100) {
+            applyAndroidSize()
+            return
+        }
+        // Belum tahu ukurannya: maximize sebentar untuk mengukur area penuh.
+        win.showMaximized()
+        measureTimer.start()
+    }
+    property Timer measureTimer: Timer {
+        interval: 1500
+        onTriggered: {
+            comp.androidWidth = Math.round(screen.width)
+            comp.androidHeight = Math.round(screen.height)
+            console.log("[android] ukuran area maximize:", comp.androidWidth, "x", comp.androidHeight)
+            control.saveAndroidSize(comp.androidWidth, comp.androidHeight)
+            win.showNormal()
+            restoreTimer.start()
+        }
+    }
+    // Ukuran jendela baru bisa diatur setelah GNOME selesai un-maximize.
+    property Timer restoreTimer: Timer { interval: 500; onTriggered: comp.applyAndroidSize() }
+    function applyAndroidSize() {
+        control.setOutputMode(output, androidWidth, androidHeight)
+        // Jendela biasa: ~70% dari ukuran penuh, perbandingan sisi sama.
+        win.width = Math.round(androidWidth * 0.7) + sidebarWidth
+        win.height = Math.round(androidHeight * 0.7)
+        control.start()
+    }
     // Sembunyikan jendela dulu supaya terasa langsung tertutup, lalu matikan
     // Android di belakang dan keluar.
     function closeNow() {
@@ -33,7 +72,7 @@ WaylandCompositor {
 
         window: Window {
             id: win
-            width: comp.screenWidth
+            width: comp.screenWidth + comp.sidebarWidth
             height: comp.screenHeight
             minimumWidth: 320
             minimumHeight: 180
@@ -56,7 +95,11 @@ WaylandCompositor {
             // supaya pas; koordinat mouse ikut diskalakan oleh Qt Quick.
             Item {
                 id: screen
-                anchors.fill: parent
+                anchors.left: parent.left
+                anchors.top: parent.top
+                anchors.bottom: parent.bottom
+                anchors.right: sidebar.left
+                clip: true
 
                 Repeater {
                     model: surfaces
@@ -71,6 +114,48 @@ WaylandCompositor {
                         onSurfaceDestroyed: surfaces.remove(index)
                         Component.onCompleted: { takeFocus(); comp.androidItem = this }
                         onWidthChanged: console.log("[android] ukuran layar Android:", width, "x", height)
+                    }
+                }
+            }
+
+            // Menu samping.
+            Rectangle {
+                id: sidebar
+                anchors.right: parent.right
+                anchors.top: parent.top
+                anchors.bottom: parent.bottom
+                width: comp.sidebarWidth
+                color: "#202124"
+
+                Column {
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    anchors.top: parent.top
+                    anchors.topMargin: 12
+                    spacing: 6
+
+                    SideButton {
+                        glyph: "+"
+                        label: "Vol"
+                        onClicked: control.changeVolume(10)
+                    }
+                    Text {
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        width: comp.sidebarWidth
+                        horizontalAlignment: Text.AlignHCenter
+                        color: control.muted ? "#e5534b" : "#c8ccd0"
+                        font.pixelSize: 13
+                        text: control.volume < 0 ? "–" : (control.muted ? "Mute" : control.volume + "%")
+                    }
+                    SideButton {
+                        glyph: "−"
+                        label: "Vol"
+                        onClicked: control.changeVolume(-10)
+                    }
+                    SideButton {
+                        glyph: control.muted ? "🔇" : "🔈"
+                        label: control.muted ? "Bunyi" : "Mute"
+                        glyphSize: 18
+                        onClicked: control.toggleMute()
                     }
                 }
             }
@@ -145,6 +230,33 @@ WaylandCompositor {
         }
     }
 
+    component SideButton: Rectangle {
+        property string glyph
+        property string label
+        property int glyphSize: 22
+        signal clicked()
+        width: 48
+        height: 48
+        radius: 10
+        color: sbma.pressed ? "#5a5c61" : (sbma.containsMouse ? "#3c3d41" : "transparent")
+        Text {
+            anchors.horizontalCenter: parent.horizontalCenter
+            y: 4
+            text: parent.glyph
+            color: "white"
+            font.pixelSize: parent.glyphSize
+        }
+        Text {
+            anchors.horizontalCenter: parent.horizontalCenter
+            anchors.bottom: parent.bottom
+            anchors.bottomMargin: 3
+            text: parent.label
+            color: "#9aa0a6"
+            font.pixelSize: 10
+        }
+        MouseArea { id: sbma; anchors.fill: parent; hoverEnabled: true; onClicked: parent.clicked() }
+    }
+
     component DialogButton: Rectangle {
         property string label
         property bool accent: false
@@ -160,13 +272,10 @@ WaylandCompositor {
 
     XdgShell {
         onToplevelCreated: (toplevel, xdgSurface) => {
-            // Kunci ukuran "layar" yang dilaporkan ke Android. Kalau ikut
-            // berubah saat jendela di-resize, Waydroid ikut menskalakan
-            // gambarnya sendiri dan hasilnya terskala dua kali (terpotong).
-            output.sizeFollowsWindow = false
             surfaces.append({ shellSurface: xdgSurface })
+            comp.androidToplevel = toplevel
             // Waydroid memakai ukuran ini untuk layar Android.
-            toplevel.sendMaximized(Qt.size(win.width, win.height))
+            toplevel.sendMaximized(Qt.size(comp.androidWidth, comp.androidHeight))
         }
     }
 
@@ -181,7 +290,8 @@ WaylandCompositor {
     property int selfTestStep: -1
     readonly property var selfTestSteps: [
         { name: "01-normal",         act: function() {} },
-        { name: "02-resize-1600x900", act: function() { win.width = 1600; win.height = 900 } },
+        { name: "01b-volume",        act: function() { control.changeVolume(-10); control.changeVolume(10) }, noGrab: true },
+        { name: "02-resize-besar",   act: function() { win.width = Math.round(comp.androidWidth * 0.85) + comp.sidebarWidth; win.height = Math.round(comp.androidHeight * 0.85) } },
         { name: "03-resize-900x700",  act: function() { win.width = 900; win.height = 700 } },
         { name: "04-maximized",      act: function() { win.showMaximized() } },
         // Wayland tidak mengizinkan aplikasi memunculkan dirinya sendiri dari
@@ -199,7 +309,7 @@ WaylandCompositor {
     onAndroidItemChanged: if (androidItem && selfTestDir.length > 0 && selfTestStep < 0) selfTestStart.start()
     property Timer selfTestStart: Timer { interval: 25000; onTriggered: comp.selfTestNext() }
     property Timer selfTestWait: Timer {
-        interval: 4000
+        interval: 6000
         onTriggered: {
             var step = comp.selfTestSteps[comp.selfTestStep]
             comp.selfTestLog(step.name)
