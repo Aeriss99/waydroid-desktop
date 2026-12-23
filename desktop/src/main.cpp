@@ -16,6 +16,11 @@ int main(int argc, char *argv[])
     // kita sendiri (sebagai klien GNOME) dan membuat OpenGL-nya gagal.
     if (qEnvironmentVariableIsEmpty("QT_WAYLAND_HARDWARE_INTEGRATION"))
         qputenv("QT_WAYLAND_HARDWARE_INTEGRATION", "linux-dmabuf-unstable-v1;wayland-egl");
+    // Mesa 25 tidak lagi punya eglBindWaylandDisplayWL. Tanpa saklar ini Qt 6.4
+    // berhenti menyiapkan dmabuf sebelum mengecek dukungan "modifier", lalu
+    // menolak buffer GPU Intel (tiled) dari Waydroid dan crash.
+    if (qEnvironmentVariableIsEmpty("QT_WAYLAND_IGNORE_BIND_DISPLAY"))
+        qputenv("QT_WAYLAND_IGNORE_BIND_DISPLAY", "1");
 
     QGuiApplication app(argc, argv);
     QGuiApplication::setApplicationName("waydroid-desktop");

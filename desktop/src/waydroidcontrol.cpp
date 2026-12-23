@@ -40,6 +40,7 @@ QProcessEnvironment WaydroidControl::clientEnvironment() const
     env.insert("GDK_BACKEND", "wayland");
     env.insert("QT_QPA_PLATFORM", "wayland");
     env.remove("QT_WAYLAND_HARDWARE_INTEGRATION");
+    env.remove("QT_WAYLAND_IGNORE_BIND_DISPLAY");
     return env;
 }
 
